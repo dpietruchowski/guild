@@ -21,6 +21,8 @@ Guild::Guild(const Workspace& workspace, QObject* parent)
 
 QStringList Guild::agents() const { return m_workspace.agentNames(); }
 
+QList<TaskDirectory> Guild::tasks(TaskStatus status) const { return m_workspace.tasks(status); }
+
 bool Guild::isBusy() const { return m_runner.isRunning(); }
 
 QString Guild::standardError() const { return m_runner.standardError(); }
