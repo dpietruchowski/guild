@@ -2,8 +2,6 @@
   "model": "opus",
   "permissions": {
     "deny": [
-      "Write",
-      "Edit",
       "Bash(git push:*)"
     ]
   }
