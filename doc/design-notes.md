@@ -111,6 +111,25 @@ that dies with the turn that spawned it. A Guild agent outlives the invocation
 and owns a transcript and a mailbox. Borrowing the file format does not mean
 borrowing the lifetime.
 
+## What a turn costs to arrange
+
+Three things the binary insists on, all found by running it rather than by
+reading the help:
+
+- `--session-id` **creates**, it does not return. A second turn with the same id
+  fails with `Session ID <uuid> is already in use`, so the first turn names the
+  session and every later one passes `--resume`. Guild tells the two apart by
+  the transcript the CLI leaves at
+  `<agent home>/.claude/projects/-work/<id>.jsonl` — `/work` with its slashes
+  turned into dashes.
+- The id needs no storage. It is a v5 UUID over the agent name, so it is
+  derivable and stable.
+- **An untrusted workspace silences the agent's own settings.** Without
+  `projects["/work"].hasTrustDialogAccepted` in the agent's `.claude.json`, the
+  CLI prints `Ignoring 6 permissions.allow entries` and carries on with its
+  defaults. `up` writes that flag, which is the one piece of Claude Code state
+  Guild owns rather than borrows.
+
 ## Isolation: flags or a container
 
 The problem: an agent should get its own directory and nothing else. Measurements
@@ -140,10 +159,12 @@ Three things to know going in:
 1. **The token still crosses the boundary.** A container does not remove the auth
    problem. `claude setup-token` produces a year-long subscription token
    (`sk-ant-oat01-…`), injected as `CLAUDE_CODE_OAUTH_TOKEN` — the one thing that
-   must get inside. That variable takes precedence over the keychain, so it
-   belongs in a file read at launch and passed to the container, never exported
-   into a shell where it would silently change how `claude` authenticates
-   everywhere else.
+   must get inside. `docker run --env KEY` with no value takes the value from
+   the client's environment, so Guild names the variable and never reads it: the
+   secret stays out of argv and out of Guild's code. The cost is that the
+   variable is exported in the host shell, where it also takes precedence over
+   the keychain and silently changes how every other `claude` authenticates.
+   `docker exec` must name it too — the container can be older than the login.
 2. **The network stays open** to the Anthropic API, so this is not network
    isolation.
 3. **Container startup costs.** Invoking the binary once per turn adds that cost
