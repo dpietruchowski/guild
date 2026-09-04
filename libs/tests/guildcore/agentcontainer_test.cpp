@@ -54,12 +54,28 @@ TEST_F(AgentContainerTest, Name_IsDerivedFromTheAgent)
 
 TEST_F(AgentContainerTest, Create_MountsTheAgentDirectoryAndSleeps)
 {
-    EXPECT_EQ(
-        container().createCommand().arguments(),
-        QStringList({ "run", "--detach", "--name", "guild-john", "--env", "HOME=/home/agent",
-                      "--env", "CLAUDE_CODE_OAUTH_TOKEN", "--volume", root + "/agents/john:/work",
-                      "--volume", root + "/agents/john/home:/home/agent", "--workdir", "/work",
-                      "guild-agent:latest", "sleep", "infinity" }));
+    EXPECT_EQ(container().createCommand().arguments(),
+              QStringList({ "run",
+                            "--detach",
+                            "--name",
+                            "guild-john",
+                            "--env",
+                            "HOME=/home/agent",
+                            "--env",
+                            "CLAUDE_CODE_OAUTH_TOKEN",
+                            "--volume",
+                            root + "/agents/john:/work",
+                            "--volume",
+                            root + "/agents/john/home:/home/agent",
+                            "--workdir",
+                            "/work",
+                            "--cap-drop",
+                            "ALL",
+                            "--security-opt",
+                            "no-new-privileges",
+                            "guild-agent:latest",
+                            "sleep",
+                            "infinity" }));
 }
 
 TEST_F(AgentContainerTest, Create_MountsTheSharedPoolReadOnlyWhenItExists)

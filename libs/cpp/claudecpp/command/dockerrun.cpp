@@ -87,6 +87,18 @@ DockerRun& DockerRun::network(const QString& mode)
     return *this;
 }
 
+DockerRun& DockerRun::dropCapabilities()
+{
+    m_dropCapabilities = true;
+    return *this;
+}
+
+DockerRun& DockerRun::noNewPrivileges()
+{
+    m_noNewPrivileges = true;
+    return *this;
+}
+
 DockerRun& DockerRun::run(const Command& command)
 {
     m_innerProgram = command.program();
@@ -155,6 +167,14 @@ QStringList DockerRun::arguments() const
     if (m_network)
     {
         args << QStringLiteral("--network") << *m_network;
+    }
+    if (m_dropCapabilities)
+    {
+        args << QStringLiteral("--cap-drop") << QStringLiteral("ALL");
+    }
+    if (m_noNewPrivileges)
+    {
+        args << QStringLiteral("--security-opt") << QStringLiteral("no-new-privileges");
     }
 
     args << m_image;

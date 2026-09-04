@@ -97,7 +97,8 @@ DockerRun AgentContainer::createCommand() const
         run.mount(m_workspace.tasksPath(), SHARED_DIRECTORY + QStringLiteral("/tasks"));
     }
 
-    run.workdir(WORKDIR).run(QStringLiteral("sleep"), { QStringLiteral("infinity") });
+    run.workdir(WORKDIR).dropCapabilities().noNewPrivileges().run(QStringLiteral("sleep"),
+                                                                  { QStringLiteral("infinity") });
     return run;
 }
 

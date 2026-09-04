@@ -114,6 +114,16 @@ TEST_F(DockerRunTest, Limits_AreEmittedBeforeTheImage)
                             "guild-agent" }));
 }
 
+TEST_F(DockerRunTest, Hardening_IsEmittedBeforeTheImage)
+{
+    DockerRun run("guild-agent");
+    run.dropCapabilities().noNewPrivileges();
+
+    EXPECT_EQ(run.arguments(),
+              QStringList({ "run", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                            "guild-agent" }));
+}
+
 TEST_F(DockerRunTest, OneShotRunOfClaude)
 {
     Claude claude;

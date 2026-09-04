@@ -33,6 +33,8 @@ public:
     DockerRun& memory(const QString& limit);
     DockerRun& cpus(const QString& limit);
     DockerRun& network(const QString& mode);
+    DockerRun& dropCapabilities();
+    DockerRun& noNewPrivileges();
     DockerRun& run(const Command& command);
     DockerRun& run(const QString& program, const QStringList& arguments = QStringList());
 
@@ -44,6 +46,8 @@ private:
     bool m_detach = false;
     bool m_removeOnExit = false;
     bool m_interactive = false;
+    bool m_dropCapabilities = false;
+    bool m_noNewPrivileges = false;
     std::optional<QString> m_name;
     std::optional<QString> m_workdir;
     std::optional<QString> m_user;
