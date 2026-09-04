@@ -1,5 +1,6 @@
 # Prerequisites
 *.d
+!CLAUDE.d/
 
 # Compiled Object files
 *.slo
@@ -70,3 +71,6 @@ Testing/
 
 # scratch
 tmp/
+
+# agent runtime state: sessions, credentials, caches
+guild/agents/*/home/

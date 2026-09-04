@@ -1,0 +1,2 @@
+- [guild-forbids-comments](guild-forbids-comments.md) — no comments in .cpp/.h/.qml, no exceptions
+- [damian-wants-short-answers](damian-wants-short-answers.md) — one small step at a time, no lectures
