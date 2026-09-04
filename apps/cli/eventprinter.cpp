@@ -94,14 +94,68 @@ void EventPrinter::printAssistant(const QJsonObject& message)
     }
 }
 
+static QString formatTokens(double tokens)
+{
+    if (tokens < 1000.0)
+    {
+        return QString::number(qRound(tokens));
+    }
+    if (tokens < 1000000.0)
+    {
+        return QString::number(tokens / 1000.0, 'f', 1) + QLatin1Char('k');
+    }
+    return QString::number(tokens / 1000000.0, 'f', 1) + QLatin1Char('M');
+}
+
+static double contextWindow(const QJsonObject& message)
+{
+    const QJsonObject models = message.value(QStringLiteral("modelUsage")).toObject();
+
+    double window = 0.0;
+    double widest = -1.0;
+
+    for (auto model = models.begin(); model != models.end(); ++model)
+    {
+        const QJsonObject usage = model.value().toObject();
+        const double prompt = usage.value(QStringLiteral("inputTokens")).toDouble()
+            + usage.value(QStringLiteral("cacheCreationInputTokens")).toDouble()
+            + usage.value(QStringLiteral("cacheReadInputTokens")).toDouble();
+
+        if (prompt > widest)
+        {
+            widest = prompt;
+            window = usage.value(QStringLiteral("contextWindow")).toDouble();
+        }
+    }
+
+    return window;
+}
+
 void EventPrinter::printResult(const QJsonObject& message)
 {
     const double seconds = message.value(QStringLiteral("duration_ms")).toDouble() / 1000.0;
     const int turns = message.value(QStringLiteral("num_turns")).toInt();
-    const double cost = message.value(QStringLiteral("total_cost_usd")).toDouble();
+    const QJsonObject usage = message.value(QStringLiteral("usage")).toObject();
 
-    m_error << "· " << turns << " turns, " << QString::number(seconds, 'f', 1) << "s, $"
-            << QString::number(cost, 'f', 4) << '\n'
+    const double input = usage.value(QStringLiteral("input_tokens")).toDouble();
+    const double written = usage.value(QStringLiteral("cache_creation_input_tokens")).toDouble();
+    const double read = usage.value(QStringLiteral("cache_read_input_tokens")).toDouble();
+    const double output = usage.value(QStringLiteral("output_tokens")).toDouble();
+    const double prompt = input + written + read;
+    const double window = contextWindow(message);
+
+    m_error << "· " << turns << " turns, " << QString::number(seconds, 'f', 1) << "s, ctx "
+            << formatTokens(prompt);
+
+    if (window > 0.0)
+    {
+        m_error << '/' << formatTokens(window) << " ("
+                << QString::number(100.0 * prompt / window, 'f', 1) << "%)";
+    }
+
+    m_error << '\n'
+            << "· in " << qRound(input) << ", cache " << qRound(written) << " new + "
+            << qRound(read) << " read, out " << qRound(output) << '\n'
             << Qt::flush;
 
     if (message.value(QStringLiteral("is_error")).toBool())
