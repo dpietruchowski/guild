@@ -1,6 +1,7 @@
 ---
 description: guild down stops an agent's container
 assignee:
+status: open
 priority: low
 ---
 

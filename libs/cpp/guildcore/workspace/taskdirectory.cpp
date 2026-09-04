@@ -63,7 +63,16 @@ static Frontmatter read(const QString& path)
 
 QString taskStatusName(TaskStatus status)
 {
-    return status == TaskStatus::Done ? QStringLiteral("done") : QStringLiteral("open");
+    switch (status)
+    {
+        case TaskStatus::InProgress:
+            return QStringLiteral("in-progress");
+        case TaskStatus::Closed:
+            return QStringLiteral("closed");
+        case TaskStatus::Open:
+            break;
+    }
+    return QStringLiteral("open");
 }
 
 QString taskPriorityName(TaskPriority priority)
@@ -84,7 +93,7 @@ QString taskPriorityName(TaskPriority priority)
     return QStringLiteral("medium");
 }
 
-TaskDirectory::TaskDirectory(const QString& name, const QString& path, TaskStatus status)
+TaskDirectory::TaskDirectory(const QString& name, const QString& path)
 {
     if (!isUsableName(name))
     {
@@ -93,7 +102,6 @@ TaskDirectory::TaskDirectory(const QString& name, const QString& path, TaskStatu
 
     m_name = name;
     m_path = path;
-    m_status = status;
 }
 
 bool TaskDirectory::isValid() const { return !m_path.isEmpty() && QFileInfo(taskFile()).isFile(); }
@@ -101,8 +109,6 @@ bool TaskDirectory::isValid() const { return !m_path.isEmpty() && QFileInfo(task
 QString TaskDirectory::name() const { return m_name; }
 
 QString TaskDirectory::path() const { return m_path; }
-
-TaskStatus TaskDirectory::status() const { return m_status; }
 
 QString TaskDirectory::taskFile() const
 {
@@ -121,6 +127,21 @@ QString TaskDirectory::assignee() const
 QString TaskDirectory::description() const
 {
     return read(taskFile()).fields.value(QStringLiteral("description"));
+}
+
+TaskStatus TaskDirectory::status() const
+{
+    const QString named = read(taskFile()).fields.value(QStringLiteral("status")).toLower();
+
+    if (named == QStringLiteral("in-progress"))
+    {
+        return TaskStatus::InProgress;
+    }
+    if (named == QStringLiteral("closed"))
+    {
+        return TaskStatus::Closed;
+    }
+    return TaskStatus::Open;
 }
 
 TaskPriority TaskDirectory::priority() const

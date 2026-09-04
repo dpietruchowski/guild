@@ -16,7 +16,7 @@ public:
     explicit Guild(const Workspace& workspace, QObject* parent = nullptr);
 
     QStringList agents() const;
-    QList<TaskDirectory> tasks(TaskStatus status) const;
+    QList<TaskDirectory> tasks() const;
     bool isBusy() const;
     QString standardError() const;
 

@@ -26,7 +26,7 @@ protected:
 
     void makeSharedPrompts() { QDir().mkpath(root + QStringLiteral("/CLAUDE.d")); }
 
-    void makeTasks() { QDir().mkpath(root + QStringLiteral("/tasks/open")); }
+    void makeTasks() { QDir().mkpath(root + QStringLiteral("/tasks")); }
 
     void makeSession()
     {

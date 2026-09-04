@@ -25,7 +25,7 @@ public:
     bool hasAgent(const QString& name) const;
     AgentDirectory agent(const QString& name) const;
 
-    QList<TaskDirectory> tasks(TaskStatus status) const;
+    QList<TaskDirectory> tasks() const;
     TaskDirectory task(const QString& name) const;
 
 private:

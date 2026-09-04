@@ -43,15 +43,13 @@ AgentDirectory Workspace::agent(const QString& name) const
     return AgentDirectory(name, agentsPath() + QLatin1Char('/') + name);
 }
 
-QList<TaskDirectory> Workspace::tasks(TaskStatus status) const
+QList<TaskDirectory> Workspace::tasks() const
 {
-    const QString directory = tasksPath() + QLatin1Char('/') + taskStatusName(status);
-
     QList<TaskDirectory> found;
     for (const QString& name :
-         QDir(directory).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+         QDir(tasksPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
     {
-        const TaskDirectory task(name, directory + QLatin1Char('/') + name, status);
+        const TaskDirectory task(name, tasksPath() + QLatin1Char('/') + name);
         if (task.isValid())
         {
             found.append(task);
@@ -67,15 +65,5 @@ QList<TaskDirectory> Workspace::tasks(TaskStatus status) const
 
 TaskDirectory Workspace::task(const QString& name) const
 {
-    for (const TaskStatus status : { TaskStatus::Open, TaskStatus::Done })
-    {
-        const TaskDirectory task(
-            name, tasksPath() + QLatin1Char('/') + taskStatusName(status) + QLatin1Char('/') + name,
-            status);
-        if (task.isValid())
-        {
-            return task;
-        }
-    }
-    return TaskDirectory();
+    return TaskDirectory(name, tasksPath() + QLatin1Char('/') + name);
 }
