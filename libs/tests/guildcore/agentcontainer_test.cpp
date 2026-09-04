@@ -26,6 +26,8 @@ protected:
 
     void makeSharedPrompts() { QDir().mkpath(root + QStringLiteral("/CLAUDE.d")); }
 
+    void makeTasks() { QDir().mkpath(root + QStringLiteral("/tasks/open")); }
+
     void makeSession()
     {
         const QString file = container().sessionFile();
@@ -74,6 +76,16 @@ TEST_F(AgentContainerTest, Create_MountsTheSharedPromptsReadOnlyWhenTheyExist)
 
     EXPECT_TRUE(
         container().createCommand().arguments().contains(root + "/CLAUDE.d:/guild/CLAUDE.d:ro"));
+}
+
+TEST_F(AgentContainerTest, Create_MountsTheTasksWritableSoAnAgentCanFileThem)
+{
+    makeTasks();
+
+    const QStringList arguments = container().createCommand().arguments();
+
+    EXPECT_TRUE(arguments.contains(root + "/tasks:/guild/tasks"));
+    EXPECT_FALSE(arguments.contains(root + "/tasks:/guild/tasks:ro"));
 }
 
 TEST_F(AgentContainerTest, Create_SkipsTheSharedPoolWhenThereIsNone)

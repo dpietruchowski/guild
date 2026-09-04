@@ -18,6 +18,7 @@ public:
     QString sharedDirectory() const;
     bool hasSharedPool() const;
     bool hasSharedPrompts() const;
+    bool hasTasks() const;
 
     QString sessionFile() const;
     bool hasSession() const;

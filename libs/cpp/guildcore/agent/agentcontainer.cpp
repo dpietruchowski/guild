@@ -41,6 +41,8 @@ bool AgentContainer::hasSharedPrompts() const
     return QFileInfo(m_workspace.sharedPromptsPath()).isDir();
 }
 
+bool AgentContainer::hasTasks() const { return QFileInfo(m_workspace.tasksPath()).isDir(); }
+
 QString AgentContainer::sessionFile() const
 {
     if (m_agent.homePath().isEmpty())
@@ -89,6 +91,10 @@ DockerRun AgentContainer::createCommand() const
     {
         run.mount(m_workspace.sharedPromptsPath(), SHARED_DIRECTORY + QStringLiteral("/CLAUDE.d"),
                   true);
+    }
+    if (hasTasks())
+    {
+        run.mount(m_workspace.tasksPath(), SHARED_DIRECTORY + QStringLiteral("/tasks"));
     }
 
     run.workdir(WORKDIR).run(QStringLiteral("sleep"), { QStringLiteral("infinity") });
