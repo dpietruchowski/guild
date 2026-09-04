@@ -61,12 +61,12 @@ TEST_F(ClaudeTest, Session_FlagsAreEmittedBeforeTheVariadicTools)
                             "auth-refactor", "--continue", "--fork-session", "--tools", "Read" }));
 }
 
-TEST_F(ClaudeTest, AddDir_IsRepeatableAndKeepsItsOrder)
+TEST_F(ClaudeTest, AddDir_CollectsEveryDirectoryUnderOneVariadicFlag)
 {
     Claude claude;
     claude.addDir("/guild").addDir("/project");
 
-    EXPECT_EQ(claude.arguments(), QStringList({ "--add-dir", "/guild", "--add-dir", "/project" }));
+    EXPECT_EQ(claude.arguments(), QStringList({ "--add-dir", "/guild", "/project" }));
 }
 
 TEST_F(ClaudeTest, AddDir_ComesBeforeTheVariadicTools)

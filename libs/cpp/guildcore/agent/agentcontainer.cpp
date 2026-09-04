@@ -4,6 +4,7 @@
 
 static const QString WORKDIR = QStringLiteral("/work");
 static const QString SHARED_DIRECTORY = QStringLiteral("/guild");
+static const QString ROOT_DIRECTORY = QStringLiteral("/");
 static const QString CONTAINER_HOME = QStringLiteral("/home/agent");
 static const QString TOKEN_VARIABLE = QStringLiteral("CLAUDE_CODE_OAUTH_TOKEN");
 
@@ -30,6 +31,8 @@ QString AgentContainer::name() const { return QStringLiteral("guild-") + m_agent
 QString AgentContainer::workdir() const { return WORKDIR; }
 
 QString AgentContainer::sharedDirectory() const { return SHARED_DIRECTORY; }
+
+QString AgentContainer::rootDirectory() const { return ROOT_DIRECTORY; }
 
 bool AgentContainer::hasSharedPool() const
 {

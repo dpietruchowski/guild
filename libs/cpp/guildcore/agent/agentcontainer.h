@@ -16,6 +16,7 @@ public:
     QString name() const;
     QString workdir() const;
     QString sharedDirectory() const;
+    QString rootDirectory() const;
     bool hasSharedPool() const;
     bool hasSharedPrompts() const;
     bool hasTasks() const;

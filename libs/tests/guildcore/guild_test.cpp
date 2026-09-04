@@ -129,6 +129,25 @@ TEST_F(GuildTest, Run_ExecsClaudeInTheAgentsContainer)
     EXPECT_TRUE(arguments.contains(QStringLiteral("stream-json")));
 }
 
+TEST_F(GuildTest, Run_AllowsEverythingTheDenyListDoesNotForbid)
+{
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+
+    ASSERT_TRUE(finished.wait());
+    const QStringList arguments = recordedArguments();
+    const int mode = arguments.indexOf(QStringLiteral("--permission-mode"));
+    ASSERT_NE(mode, -1);
+    EXPECT_EQ(arguments.at(mode + 1), QStringLiteral("dontAsk"));
+    EXPECT_FALSE(arguments.contains(QStringLiteral("--dangerously-skip-permissions")));
+
+    const int directory = arguments.indexOf(QStringLiteral("--add-dir"));
+    ASSERT_NE(directory, -1);
+    EXPECT_EQ(arguments.at(directory + 1), QStringLiteral("/"));
+}
+
 TEST_F(GuildTest, Run_KeepsTheSessionOfThatAgent)
 {
     Guild guild((Workspace(root)));
@@ -234,10 +253,11 @@ TEST_F(GuildTest, Run_WithASharedPool_NamesItWithAddDir)
     const QStringList arguments = recordedArguments();
     const int flag = arguments.indexOf(QStringLiteral("--add-dir"));
     ASSERT_NE(flag, -1);
-    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/guild"));
+    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/"));
+    EXPECT_EQ(arguments.at(flag + 2), QStringLiteral("/guild"));
 }
 
-TEST_F(GuildTest, Run_WithoutASharedPool_PassesNoAddDir)
+TEST_F(GuildTest, Run_WithoutASharedPool_StillNamesTheRoot)
 {
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
@@ -245,7 +265,11 @@ TEST_F(GuildTest, Run_WithoutASharedPool_PassesNoAddDir)
     guild.run(QStringLiteral("john"), QStringLiteral("hello"));
 
     ASSERT_TRUE(finished.wait());
-    EXPECT_FALSE(recordedArguments().contains(QStringLiteral("--add-dir")));
+    const QStringList arguments = recordedArguments();
+    const int flag = arguments.indexOf(QStringLiteral("--add-dir"));
+    ASSERT_NE(flag, -1);
+    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/"));
+    EXPECT_NE(arguments.at(flag + 2), QStringLiteral("/guild"));
 }
 
 TEST_F(GuildTest, Up_CreatesTheDetachedContainer)

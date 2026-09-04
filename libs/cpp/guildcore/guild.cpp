@@ -74,7 +74,11 @@ void Guild::run(const QString& agent, const QString& prompt)
     const AgentContainer container(m_workspace, directory, m_image);
 
     Claude claude;
-    claude.print().verbose().outputFormat(OutputFormat::StreamJson).skipPermissions();
+    claude.print()
+        .verbose()
+        .outputFormat(OutputFormat::StreamJson)
+        .permissionMode(PermissionMode::DontAsk)
+        .addDir(container.rootDirectory());
 
     if (container.hasSession())
     {

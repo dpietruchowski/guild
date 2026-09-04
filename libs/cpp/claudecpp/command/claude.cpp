@@ -14,6 +14,26 @@ static QString outputFormatName(OutputFormat format)
     return QString();
 }
 
+static QString permissionModeName(PermissionMode mode)
+{
+    switch (mode)
+    {
+        case PermissionMode::AcceptEdits:
+            return QStringLiteral("acceptEdits");
+        case PermissionMode::Auto:
+            return QStringLiteral("auto");
+        case PermissionMode::BypassPermissions:
+            return QStringLiteral("bypassPermissions");
+        case PermissionMode::Manual:
+            return QStringLiteral("manual");
+        case PermissionMode::DontAsk:
+            return QStringLiteral("dontAsk");
+        case PermissionMode::Plan:
+            return QStringLiteral("plan");
+    }
+    return QString();
+}
+
 Claude& Claude::print()
 {
     m_print = true;
@@ -116,6 +136,12 @@ Claude& Claude::skipPermissions()
     return *this;
 }
 
+Claude& Claude::permissionMode(PermissionMode mode)
+{
+    m_permissionMode = mode;
+    return *this;
+}
+
 Claude& Claude::tools(const QStringList& names)
 {
     m_tools = names;
@@ -172,9 +198,9 @@ QStringList Claude::arguments() const
     {
         args << QStringLiteral("--fork-session");
     }
-    for (const QString& directory : m_addDirs)
+    if (!m_addDirs.isEmpty())
     {
-        args << QStringLiteral("--add-dir") << directory;
+        args << QStringLiteral("--add-dir") << m_addDirs;
     }
     if (m_jsonSchema)
     {
@@ -195,6 +221,10 @@ QStringList Claude::arguments() const
     if (m_skipPermissions)
     {
         args << QStringLiteral("--dangerously-skip-permissions");
+    }
+    if (m_permissionMode)
+    {
+        args << QStringLiteral("--permission-mode") << permissionModeName(*m_permissionMode);
     }
     if (m_tools)
     {

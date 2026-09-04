@@ -12,6 +12,16 @@ enum class OutputFormat
     StreamJson
 };
 
+enum class PermissionMode
+{
+    AcceptEdits,
+    Auto,
+    BypassPermissions,
+    Manual,
+    DontAsk,
+    Plan
+};
+
 class Claude : public Command
 {
 public:
@@ -32,6 +42,7 @@ public:
     Claude& strictMcpConfig();
     Claude& noSessionPersistence();
     Claude& skipPermissions();
+    Claude& permissionMode(PermissionMode mode);
     Claude& tools(const QStringList& names);
 
     QString program() const override;
@@ -56,4 +67,5 @@ private:
     QStringList m_addDirs;
     std::optional<QString> m_jsonSchema;
     std::optional<QStringList> m_tools;
+    std::optional<PermissionMode> m_permissionMode;
 };
