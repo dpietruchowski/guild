@@ -1,4 +1,6 @@
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <gtest/gtest.h>
 
 #include "claudecpp/command/claude.h"
@@ -21,6 +23,17 @@ protected:
     void TearDown() override { QDir(root).removeRecursively(); }
 
     void makeSharedSkills() { QDir().mkpath(root + QStringLiteral("/.claude/skills")); }
+
+    void makeSharedPrompts() { QDir().mkpath(root + QStringLiteral("/CLAUDE.d")); }
+
+    void makeSession()
+    {
+        const QString file = container().sessionFile();
+        QDir().mkpath(QFileInfo(file).path());
+        QFile transcript(file);
+        transcript.open(QIODevice::WriteOnly);
+        transcript.close();
+    }
 
     AgentContainer container() const
     {
@@ -55,6 +68,14 @@ TEST_F(AgentContainerTest, Create_MountsTheSharedPoolReadOnlyWhenItExists)
         root + "/.claude/skills:/guild/.claude/skills:ro"));
 }
 
+TEST_F(AgentContainerTest, Create_MountsTheSharedPromptsReadOnlyWhenTheyExist)
+{
+    makeSharedPrompts();
+
+    EXPECT_TRUE(
+        container().createCommand().arguments().contains(root + "/CLAUDE.d:/guild/CLAUDE.d:ro"));
+}
+
 TEST_F(AgentContainerTest, Create_SkipsTheSharedPoolWhenThereIsNone)
 {
     const QStringList arguments = container().createCommand().arguments();
@@ -70,14 +91,25 @@ TEST_F(AgentContainerTest, Create_NeverPutsTheTokenValueInArgv)
     }
 }
 
+TEST_F(AgentContainerTest, Exec_NeverPutsTheTokenValueInArgv)
+{
+    Claude claude;
+
+    for (const QString& argument : container().execCommand(claude).arguments())
+    {
+        EXPECT_FALSE(argument.contains(QStringLiteral("CLAUDE_CODE_OAUTH_TOKEN=")));
+    }
+}
+
 TEST_F(AgentContainerTest, Exec_WrapsTheCommandInTheAgentsContainer)
 {
     Claude claude;
     claude.print().outputFormat(OutputFormat::StreamJson).verbose();
 
     EXPECT_EQ(container().execCommand(claude).arguments(),
-              QStringList({ "exec", "--interactive", "--workdir", "/work", "guild-john", "claude",
-                            "--print", "--verbose", "--output-format", "stream-json" }));
+              QStringList({ "exec", "--interactive", "--workdir", "/work", "--env",
+                            "CLAUDE_CODE_OAUTH_TOKEN", "guild-john", "claude", "--print",
+                            "--verbose", "--output-format", "stream-json" }));
 }
 
 TEST_F(AgentContainerTest, SharedDirectory_IsWhatAddDirShouldName)
@@ -88,6 +120,22 @@ TEST_F(AgentContainerTest, SharedDirectory_IsWhatAddDirShouldName)
 
     EXPECT_TRUE(agent.createCommand().arguments().contains(
         root + "/.claude/skills:" + agent.sharedDirectory() + "/.claude/skills:ro"));
+}
+
+TEST_F(AgentContainerTest, SessionFile_IsTheTranscriptClaudeKeepsUnderTheAgentsHome)
+{
+    const QString expected = root + QStringLiteral("/agents/john/home/.claude/projects/-work/")
+        + Workspace(root).agent(QStringLiteral("john")).sessionId() + QStringLiteral(".jsonl");
+
+    EXPECT_EQ(container().sessionFile(), expected);
+    EXPECT_FALSE(container().hasSession());
+}
+
+TEST_F(AgentContainerTest, HasSession_OnceTheTranscriptExists)
+{
+    makeSession();
+
+    EXPECT_TRUE(container().hasSession());
 }
 
 TEST_F(AgentContainerTest, ImageFromEnvironment_FallsBackToTheDefault)

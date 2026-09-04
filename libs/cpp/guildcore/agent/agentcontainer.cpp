@@ -36,6 +36,40 @@ bool AgentContainer::hasSharedPool() const
     return QFileInfo(m_workspace.sharedSkillsPath()).isDir();
 }
 
+bool AgentContainer::hasSharedPrompts() const
+{
+    return QFileInfo(m_workspace.sharedPromptsPath()).isDir();
+}
+
+QString AgentContainer::sessionFile() const
+{
+    if (m_agent.homePath().isEmpty())
+    {
+        return QString();
+    }
+
+    QString project = WORKDIR;
+    project.replace(QLatin1Char('/'), QLatin1Char('-'));
+
+    return m_agent.homePath() + QStringLiteral("/.claude/projects/") + project + QLatin1Char('/')
+        + m_agent.sessionId() + QStringLiteral(".jsonl");
+}
+
+QString AgentContainer::configFile() const
+{
+    if (m_agent.homePath().isEmpty())
+    {
+        return QString();
+    }
+    return m_agent.homePath() + QStringLiteral("/.claude.json");
+}
+
+bool AgentContainer::hasSession() const
+{
+    const QString file = sessionFile();
+    return !file.isEmpty() && QFileInfo(file).isFile();
+}
+
 DockerRun AgentContainer::createCommand() const
 {
     DockerRun run(m_image);
@@ -51,6 +85,11 @@ DockerRun AgentContainer::createCommand() const
         run.mount(m_workspace.sharedSkillsPath(),
                   SHARED_DIRECTORY + QStringLiteral("/.claude/skills"), true);
     }
+    if (hasSharedPrompts())
+    {
+        run.mount(m_workspace.sharedPromptsPath(), SHARED_DIRECTORY + QStringLiteral("/CLAUDE.d"),
+                  true);
+    }
 
     run.workdir(WORKDIR).run(QStringLiteral("sleep"), { QStringLiteral("infinity") });
     return run;
@@ -59,6 +98,6 @@ DockerRun AgentContainer::createCommand() const
 DockerExec AgentContainer::execCommand(const Command& command) const
 {
     DockerExec exec(name());
-    exec.interactive().workdir(WORKDIR).run(command);
+    exec.interactive().workdir(WORKDIR).passEnv(TOKEN_VARIABLE).run(command);
     return exec;
 }

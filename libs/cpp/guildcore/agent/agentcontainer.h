@@ -17,6 +17,11 @@ public:
     QString workdir() const;
     QString sharedDirectory() const;
     bool hasSharedPool() const;
+    bool hasSharedPrompts() const;
+
+    QString sessionFile() const;
+    bool hasSession() const;
+    QString configFile() const;
 
     DockerRun createCommand() const;
     DockerExec execCommand(const Command& command) const;

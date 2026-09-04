@@ -1,6 +1,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <gtest/gtest.h>
 
@@ -35,6 +37,11 @@ protected:
     void writeFakeDocker()
     {
         const QString script = QStringLiteral("#!/bin/sh\n"
+                                              "if [ \"$1\" = ps ]\n"
+                                              "then\n"
+                                              "    cat %1/containers.txt 2>/dev/null\n"
+                                              "    exit 0\n"
+                                              "fi\n"
                                               ": > %1/argv.txt\n"
                                               "for arg in \"$@\"\n"
                                               "do\n"
@@ -72,6 +79,26 @@ protected:
     }
 
     void makeSharedSkills() { QDir().mkpath(root + QStringLiteral("/.claude/skills")); }
+
+    void makeExistingContainer()
+    {
+        QFile file(root + QStringLiteral("/containers.txt"));
+        file.open(QIODevice::WriteOnly);
+        file.write("05b3329ee37d\n");
+        file.close();
+    }
+
+    void makeSession()
+    {
+        const QString directory = root + QStringLiteral("/agents/john/home/.claude/projects/-work");
+        QDir().mkpath(directory);
+
+        QFile transcript(directory + QLatin1Char('/')
+                         + Workspace(root).agent(QStringLiteral("john")).sessionId()
+                         + QStringLiteral(".jsonl"));
+        transcript.open(QIODevice::WriteOnly);
+        transcript.close();
+    }
 
     QString root;
     QByteArray previousPath;
@@ -117,6 +144,23 @@ TEST_F(GuildTest, Run_KeepsTheSessionOfThatAgent)
     EXPECT_FALSE(arguments.contains(QStringLiteral("--no-session-persistence")));
 }
 
+TEST_F(GuildTest, Run_ResumesInsteadOfNamingASessionThatAlreadyExists)
+{
+    makeSession();
+
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+
+    ASSERT_TRUE(finished.wait());
+    const QStringList arguments = recordedArguments();
+    const int flag = arguments.indexOf(QStringLiteral("--resume"));
+    ASSERT_NE(flag, -1);
+    EXPECT_EQ(arguments.at(flag + 1), Workspace(root).agent(QStringLiteral("john")).sessionId());
+    EXPECT_FALSE(arguments.contains(QStringLiteral("--session-id")));
+}
+
 TEST_F(GuildTest, Up_CreatesTheHomeDirectoryBeforeDockerCan)
 {
     Guild guild((Workspace(root)));
@@ -127,6 +171,28 @@ TEST_F(GuildTest, Up_CreatesTheHomeDirectoryBeforeDockerCan)
     ASSERT_TRUE(finished.wait());
     EXPECT_TRUE(QFileInfo(root + QStringLiteral("/agents/john/home")).isDir());
     EXPECT_TRUE(recordedArguments().contains(root + "/agents/john/home:/home/agent"));
+}
+
+TEST_F(GuildTest, Up_TrustsTheWorkdirSoTheAgentsSettingsApply)
+{
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_TRUE(finished.wait());
+    QFile config(root + QStringLiteral("/agents/john/home/.claude.json"));
+    ASSERT_TRUE(config.open(QIODevice::ReadOnly));
+
+    const QJsonObject projects = QJsonDocument::fromJson(config.readAll())
+                                     .object()
+                                     .value(QStringLiteral("projects"))
+                                     .toObject();
+
+    EXPECT_TRUE(projects.value(QStringLiteral("/work"))
+                    .toObject()
+                    .value(QStringLiteral("hasTrustDialogAccepted"))
+                    .toBool());
 }
 
 TEST_F(GuildTest, Run_SendsThePromptOnStdin)
@@ -195,6 +261,19 @@ TEST_F(GuildTest, Up_CreatesTheDetachedContainer)
     EXPECT_TRUE(arguments.contains(QStringLiteral("--detach")));
     EXPECT_TRUE(arguments.contains(QStringLiteral("guild-john")));
     EXPECT_TRUE(arguments.contains(root + "/agents/john:/work"));
+}
+
+TEST_F(GuildTest, Up_StartsTheContainerAgainInsteadOfCreatingADuplicate)
+{
+    makeExistingContainer();
+
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_TRUE(finished.wait());
+    EXPECT_EQ(recordedArguments(), QStringList({ "start", "guild-john" }));
 }
 
 TEST_F(GuildTest, UnknownAgent_FailsWithoutRunningAnything)

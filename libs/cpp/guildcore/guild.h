@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include "claudecpp/process/commandrunner.h"
+#include "guildcore/agent/agentcontainer.h"
 #include "guildcore/workspace/workspace.h"
 
 class Guild : public QObject
@@ -16,6 +17,7 @@ public:
 
     QStringList agents() const;
     bool isBusy() const;
+    QString standardError() const;
 
     void up(const QString& agent);
     void run(const QString& agent, const QString& prompt);
@@ -28,6 +30,9 @@ signals:
     void failed(const QString& reason);
 
 private:
+    void trustWorkdir(const AgentContainer& container);
+    bool containerExists(const QString& name) const;
+
     Workspace m_workspace;
     QString m_image;
     CommandRunner m_runner;

@@ -1,9 +1,12 @@
 #include "guild.h"
 
 #include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QProcess>
 
 #include "claudecpp/command/claude.h"
-#include "guildcore/agent/agentcontainer.h"
+#include "claudecpp/command/dockerstart.h"
 
 Guild::Guild(const Workspace& workspace, QObject* parent)
     : QObject(parent)
@@ -19,6 +22,8 @@ Guild::Guild(const Workspace& workspace, QObject* parent)
 QStringList Guild::agents() const { return m_workspace.agentNames(); }
 
 bool Guild::isBusy() const { return m_runner.isRunning(); }
+
+QString Guild::standardError() const { return m_runner.standardError(); }
 
 void Guild::up(const QString& agent)
 {
@@ -36,7 +41,17 @@ void Guild::up(const QString& agent)
 
     QDir().mkpath(directory.homePath());
 
-    m_runner.start(AgentContainer(m_workspace, directory, m_image).createCommand());
+    const AgentContainer container(m_workspace, directory, m_image);
+    trustWorkdir(container);
+
+    if (containerExists(container.name()))
+    {
+        m_runner.start(DockerStart(container.name()));
+    }
+    else
+    {
+        m_runner.start(container.createCommand());
+    }
     m_runner.closeInput();
 }
 
@@ -57,11 +72,16 @@ void Guild::run(const QString& agent, const QString& prompt)
     const AgentContainer container(m_workspace, directory, m_image);
 
     Claude claude;
-    claude.print()
-        .verbose()
-        .outputFormat(OutputFormat::StreamJson)
-        .skipPermissions()
-        .sessionId(directory.sessionId());
+    claude.print().verbose().outputFormat(OutputFormat::StreamJson).skipPermissions();
+
+    if (container.hasSession())
+    {
+        claude.resume(directory.sessionId());
+    }
+    else
+    {
+        claude.sessionId(directory.sessionId());
+    }
 
     if (container.hasSharedPool())
     {
@@ -74,3 +94,48 @@ void Guild::run(const QString& agent, const QString& prompt)
 }
 
 void Guild::cancel() { m_runner.cancel(); }
+
+bool Guild::containerExists(const QString& name) const
+{
+    QProcess docker;
+    docker.start(QStringLiteral("docker"),
+                 { QStringLiteral("ps"), QStringLiteral("--all"), QStringLiteral("--quiet"),
+                   QStringLiteral("--filter"),
+                   QStringLiteral("name=^") + name + QLatin1Char('$') });
+
+    if (!docker.waitForFinished(5000))
+    {
+        docker.kill();
+        return false;
+    }
+
+    return !docker.readAllStandardOutput().trimmed().isEmpty();
+}
+
+void Guild::trustWorkdir(const AgentContainer& container)
+{
+    QFile file(container.configFile());
+
+    QJsonObject root;
+    if (file.open(QIODevice::ReadOnly))
+    {
+        root = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+    }
+
+    QJsonObject projects = root.value(QStringLiteral("projects")).toObject();
+    QJsonObject project = projects.value(container.workdir()).toObject();
+    if (project.value(QStringLiteral("hasTrustDialogAccepted")).toBool())
+    {
+        return;
+    }
+
+    project.insert(QStringLiteral("hasTrustDialogAccepted"), true);
+    projects.insert(container.workdir(), project);
+    root.insert(QStringLiteral("projects"), projects);
+
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
+        file.write(QJsonDocument(root).toJson());
+    }
+}
