@@ -17,12 +17,15 @@ if(GUILD_BUILD_TESTS)
 endif()
 
 add_subdirectory(libs)
+add_subdirectory(apps)
 
 find_program(CLANG_FORMAT_EXECUTABLE NAMES clang-format)
 if(CLANG_FORMAT_EXECUTABLE)
     file(GLOB_RECURSE GUILD_FORMAT_FILES
         ${CMAKE_SOURCE_DIR}/libs/*.h
         ${CMAKE_SOURCE_DIR}/libs/*.cpp
+        ${CMAKE_SOURCE_DIR}/apps/*.h
+        ${CMAKE_SOURCE_DIR}/apps/*.cpp
     )
     add_custom_target(format
         COMMAND ${CLANG_FORMAT_EXECUTABLE} -i ${GUILD_FORMAT_FILES}
