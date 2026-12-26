@@ -2,6 +2,8 @@
 
 #include "claudecpp/command/claude.h"
 #include "claudecpp/command/dockerexec.h"
+#include "claudecpp/command/dockerps.h"
+#include "claudecpp/command/dockerremove.h"
 #include "claudecpp/command/dockerrun.h"
 #include "claudecpp/command/dockerstop.h"
 #include "qtprinters.h"
@@ -140,6 +142,24 @@ TEST(DockerStopTest, NamesEveryContainer)
 
     EXPECT_EQ(stop.program(), QStringLiteral("docker"));
     EXPECT_EQ(stop.arguments(), QStringList({ "stop", "guild-john", "guild-kate" }));
+}
+
+TEST(DockerPsTest, AsksForJsonAboutEveryContainerWithThePrefix)
+{
+    const DockerPs ps("guild-");
+
+    EXPECT_EQ(ps.program(), QStringLiteral("docker"));
+    EXPECT_EQ(ps.arguments(),
+              QStringList({ "ps", "--all", "--filter", "name=^guild-", "--format",
+                            R"({"name":{{json .Names}},"state":{{json .State}}})" }));
+}
+
+TEST(DockerRemoveTest, ForcesTheRemoval)
+{
+    const DockerRemove remove("guild-john");
+
+    EXPECT_EQ(remove.program(), QStringLiteral("docker"));
+    EXPECT_EQ(remove.arguments(), QStringList({ "rm", "--force", "guild-john" }));
 }
 
 TEST_F(DockerRunTest, OneShotRunOfClaude)

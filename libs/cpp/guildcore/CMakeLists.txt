@@ -1,8 +1,10 @@
 add_subdirectory(agent)
+add_subdirectory(operation)
 add_subdirectory(workspace)
 
 add_library(guildcore STATIC
     ${AGENT_SOURCES}
+    ${OPERATION_SOURCES}
     ${WORKSPACE_SOURCES}
     guild.h
     guild.cpp

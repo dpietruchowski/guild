@@ -1,0 +1,13 @@
+set(OPERATION_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/operation.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/operation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/downoperation.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/downoperation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/logsoperation.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/logsoperation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/runoperation.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/runoperation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/upoperation.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/upoperation.cpp
+    PARENT_SCOPE
+)

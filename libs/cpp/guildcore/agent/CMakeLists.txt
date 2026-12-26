@@ -1,12 +1,18 @@
 set(AGENT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/agentcontainer.h
     ${CMAKE_CURRENT_SOURCE_DIR}/agentcontainer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/containerquery.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/containerquery.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/logevent.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/logevent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/logfollower.h
     ${CMAKE_CURRENT_SOURCE_DIR}/logfollower.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/mailbox.h
     ${CMAKE_CURRENT_SOURCE_DIR}/mailbox.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/signature.h
     ${CMAKE_CURRENT_SOURCE_DIR}/signature.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/statusquery.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/statusquery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/worker.h
     ${CMAKE_CURRENT_SOURCE_DIR}/worker.cpp
     PARENT_SCOPE

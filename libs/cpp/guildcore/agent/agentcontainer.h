@@ -15,6 +15,7 @@ public:
     static bool hasTokenInEnvironment();
     static QString tokenVariable();
     static QString agentFromEnvironment();
+    static QString nameFor(const QString& agent);
 
     QString name() const;
     QString workdir() const;

@@ -1,8 +1,10 @@
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QStringList>
 #include <QTextStream>
 
 #include "eventprinter.h"
+#include "guildcore/agent/statusquery.h"
 #include "guildcore/guild.h"
 
 static int usage()
@@ -70,18 +72,44 @@ static int unknownAgent(const QString& agent)
     return 1;
 }
 
+static QList<AgentStatus> queryStatuses(const Guild& guild)
+{
+    QList<AgentStatus> result;
+    QEventLoop loop;
+    StatusQuery query(guild.workspace());
+
+    QObject::connect(
+        &query, &StatusQuery::finished, &loop,
+        [&result, &loop](const QList<AgentStatus>& statuses)
+        {
+            result = statuses;
+            loop.quit();
+        },
+        Qt::QueuedConnection);
+
+    query.start();
+    loop.exec();
+    return result;
+}
+
 static int showStatus(const Guild& guild, const QStringList& agents)
 {
-    QTextStream out(stdout);
     for (const QString& agent : agents)
     {
         if (!guild.agents().contains(agent))
         {
             return unknownAgent(agent);
         }
-        const AgentStatus status = guild.status(agent);
-        out << status.name.leftJustified(12) << stateName(status.state).leftJustified(9)
-            << status.queued << " queued\n";
+    }
+
+    QTextStream out(stdout);
+    for (const AgentStatus& status : queryStatuses(guild))
+    {
+        if (agents.contains(status.name))
+        {
+            out << status.name.leftJustified(12) << stateName(status.state).leftJustified(9)
+                << status.queued << " queued\n";
+        }
     }
     return 0;
 }
@@ -98,15 +126,20 @@ static int sendMessage(const Guild& guild, const QString& agent, const QString& 
         error << "guild: cannot write to the mailbox of " << agent << '\n';
         return 1;
     }
-    if (guild.status(agent).state == AgentState::Stopped)
+    for (const AgentStatus& status : queryStatuses(guild))
     {
-        error << agent << " is stopped; the message waits for: guild up " << agent << '\n';
+        if (status.name == agent && status.state == AgentState::Stopped)
+        {
+            error << agent << " is stopped; the message waits for: guild up " << agent << '\n';
+        }
     }
     return 0;
 }
 
-static int drive(EventPrinter& printer)
+static int drive(EventPrinter& printer, const std::unique_ptr<Operation>& operation)
 {
+    printer.attach(*operation);
+    operation->start();
     if (printer.isDone())
     {
         return printer.exitCode();
@@ -129,9 +162,8 @@ int main(int argc, char* argv[])
 
     const QString command = arguments.takeFirst();
 
-    Guild guild((Workspace::fromEnvironment()));
+    const Guild guild((Workspace::fromEnvironment()));
     EventPrinter printer(raw);
-    printer.attach(guild);
 
     if (command == QStringLiteral("list"))
     {
@@ -153,9 +185,7 @@ int main(int argc, char* argv[])
         {
             return usage();
         }
-        printer.ignoreInvalidLines();
-        guild.up(arguments.first());
-        return drive(printer);
+        return drive(printer, guild.up(arguments.first()));
     }
 
     if (command == QStringLiteral("status"))
@@ -173,9 +203,7 @@ int main(int argc, char* argv[])
         {
             return usage();
         }
-        printer.ignoreInvalidLines();
-        guild.down(arguments.isEmpty() ? guild.agents() : arguments);
-        return drive(printer);
+        return drive(printer, guild.down(arguments.isEmpty() ? guild.agents() : arguments));
     }
 
     if (command == QStringLiteral("send"))
@@ -196,8 +224,7 @@ int main(int argc, char* argv[])
             return usage();
         }
         printer.replay();
-        guild.logs(arguments.first(), follow);
-        return drive(printer);
+        return drive(printer, guild.logs(arguments.first(), follow));
     }
 
     if (command == QStringLiteral("run"))
@@ -207,8 +234,7 @@ int main(int argc, char* argv[])
             return usage();
         }
         const QString agent = arguments.takeFirst();
-        guild.run(agent, arguments.join(QLatin1Char(' ')));
-        return drive(printer);
+        return drive(printer, guild.run(agent, arguments.join(QLatin1Char(' '))));
     }
 
     return usage();

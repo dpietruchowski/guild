@@ -43,7 +43,9 @@ QString AgentContainer::agentFromEnvironment()
     return qEnvironmentVariable(AGENT_VARIABLE.toLatin1().constData());
 }
 
-QString AgentContainer::name() const { return QStringLiteral("guild-") + m_agent.name(); }
+QString AgentContainer::nameFor(const QString& agent) { return QStringLiteral("guild-") + agent; }
+
+QString AgentContainer::name() const { return nameFor(m_agent.name()); }
 
 QString AgentContainer::workdir() const { return WORKDIR; }
 
