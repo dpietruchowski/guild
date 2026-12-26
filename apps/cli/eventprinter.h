@@ -32,4 +32,5 @@ private:
     bool m_replay = false;
     bool m_done = false;
     int m_exitCode = 0;
+    qint64 m_contextTokens = 0;
 };

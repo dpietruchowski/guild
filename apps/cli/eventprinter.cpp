@@ -69,6 +69,9 @@ void EventPrinter::printEvent(const LogEvent& event)
                       << Qt::flush;
             }
             break;
+        case LogEvent::Type::Context:
+            m_contextTokens = event.contextTokens;
+            break;
         case LogEvent::Type::Text:
             m_out << event.text << '\n' << Qt::flush;
             break;
@@ -77,6 +80,7 @@ void EventPrinter::printEvent(const LogEvent& event)
             break;
         case LogEvent::Type::Result:
             printUsage(event.usage);
+            m_contextTokens = 0;
             if (!m_replay && event.failed)
             {
                 m_exitCode = 1;
@@ -108,13 +112,16 @@ static QString formatTokens(double tokens)
 
 void EventPrinter::printUsage(const TurnUsage& usage)
 {
-    m_error << "· " << usage.steps << " turns, " << QString::number(usage.seconds, 'f', 1)
-            << "s, ctx " << formatTokens(usage.contextTokens());
+    m_error << "· " << usage.steps << " turns, " << QString::number(usage.seconds, 'f', 1) << 's';
 
-    if (usage.contextWindow > 0)
+    if (m_contextTokens > 0)
+    {
+        m_error << ", ctx " << formatTokens(m_contextTokens);
+    }
+    if (m_contextTokens > 0 && usage.contextWindow > 0)
     {
         m_error << '/' << formatTokens(usage.contextWindow) << " ("
-                << QString::number(usage.contextPercent(), 'f', 1) << "%)";
+                << QString::number(usage.contextPercent(m_contextTokens), 'f', 1) << "%)";
     }
 
     m_error << '\n'

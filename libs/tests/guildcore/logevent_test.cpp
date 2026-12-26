@@ -23,6 +23,28 @@ TEST(LogEventTest, Assistant_SplitsIntoTextAndTools)
     EXPECT_TRUE(events.at(1).text.contains(QStringLiteral("ls -la")));
 }
 
+TEST(LogEventTest, Assistant_MeasuresTheContextOfItsOwnCall)
+{
+    const QList<LogEvent> events
+        = eventsOf(R"({"type":"assistant","timestamp":"2026-01-02T03:04:05.006Z",)"
+                   R"("message":{"usage":{"input_tokens":10,"cache_creation_input_tokens":90,)"
+                   R"("cache_read_input_tokens":900},"content":[{"type":"text","text":"hi"}]}})");
+
+    ASSERT_EQ(events.size(), 2);
+    EXPECT_EQ(events.at(0).type, LogEvent::Type::Context);
+    EXPECT_EQ(events.at(0).contextTokens, 1000);
+    EXPECT_EQ(events.at(1).time.toUTC().time(), QTime(3, 4, 5, 6));
+}
+
+TEST(LogEventTest, Subagent_DoesNotMeasureTheContextOfTheAgent)
+{
+    const QList<LogEvent> events
+        = eventsOf(R"({"type":"assistant","parent_tool_use_id":"toolu_1",)"
+                   R"("message":{"usage":{"input_tokens":10},"content":[]}})");
+
+    EXPECT_TRUE(events.isEmpty());
+}
+
 TEST(LogEventTest, Started_NamesTheSenderAndTheTime)
 {
     const QList<LogEvent> events
@@ -31,6 +53,7 @@ TEST(LogEventTest, Started_NamesTheSenderAndTheTime)
 
     ASSERT_EQ(events.size(), 1);
     EXPECT_EQ(events.at(0).type, LogEvent::Type::TurnStarted);
+    EXPECT_EQ(events.at(0).message, QStringLiteral("1"));
     EXPECT_EQ(events.at(0).sender, QStringLiteral("kate"));
     EXPECT_EQ(events.at(0).text, QStringLiteral("[from: kate]\n\nhi"));
     EXPECT_EQ(events.at(0).time.toUTC().time(), QTime(3, 4, 5, 6));
@@ -62,7 +85,7 @@ TEST(LogEventTest, Finished_FailsOnANonZeroExitCode)
     EXPECT_EQ(bad.at(0).text, QStringLiteral("stopped"));
 }
 
-TEST(LogEventTest, Result_MeasuresTheContextOfTheMainModel)
+TEST(LogEventTest, Result_TakesTheWindowOfTheMainModel)
 {
     const QList<LogEvent> events = eventsOf(
         R"({"type":"result","num_turns":3,"duration_ms":1500,"is_error":true,)"
@@ -78,9 +101,8 @@ TEST(LogEventTest, Result_MeasuresTheContextOfTheMainModel)
     EXPECT_EQ(event.usage.steps, 3);
     EXPECT_DOUBLE_EQ(event.usage.seconds, 1.5);
     EXPECT_EQ(event.usage.output, 7);
-    EXPECT_EQ(event.usage.contextTokens(), 50000);
     EXPECT_EQ(event.usage.contextWindow, 200000);
-    EXPECT_DOUBLE_EQ(event.usage.contextPercent(), 25.0);
+    EXPECT_DOUBLE_EQ(event.usage.contextPercent(50000), 25.0);
 }
 
 TEST(LogEventTest, Result_WithoutAWindow_HasNoPercentage)
@@ -88,7 +110,7 @@ TEST(LogEventTest, Result_WithoutAWindow_HasNoPercentage)
     const QList<LogEvent> events = eventsOf(R"({"type":"result","usage":{"input_tokens":10}})");
 
     ASSERT_EQ(events.size(), 1);
-    EXPECT_DOUBLE_EQ(events.at(0).usage.contextPercent(), 0.0);
+    EXPECT_DOUBLE_EQ(events.at(0).usage.contextPercent(10), 0.0);
 }
 
 TEST(LogEventTest, OtherMessages_AreSkipped)

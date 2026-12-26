@@ -7,27 +7,48 @@
 
 static constexpr int TOOL_SUMMARY_LIMIT = 100;
 
-qint64 TurnUsage::contextTokens() const { return input + cacheWritten + cacheRead; }
-
-double TurnUsage::contextPercent() const
+double TurnUsage::contextPercent(qint64 contextTokens) const
 {
-    return contextWindow > 0 ? 100.0 * contextTokens() / contextWindow : 0.0;
+    return contextWindow > 0 ? 100.0 * contextTokens / contextWindow : 0.0;
+}
+
+static QDateTime parseTime(const QJsonValue& value)
+{
+    return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+}
+
+static qint64 promptTokens(const QJsonObject& usage)
+{
+    return usage.value(QStringLiteral("input_tokens")).toInteger()
+        + usage.value(QStringLiteral("cache_creation_input_tokens")).toInteger()
+        + usage.value(QStringLiteral("cache_read_input_tokens")).toInteger();
 }
 
 static QList<LogEvent> assistantEvents(const QJsonObject& message)
 {
-    const QJsonArray content = message.value(QStringLiteral("message"))
-                                   .toObject()
-                                   .value(QStringLiteral("content"))
-                                   .toArray();
+    const QJsonObject reply = message.value(QStringLiteral("message")).toObject();
+    const QJsonArray content = reply.value(QStringLiteral("content")).toArray();
+    const QDateTime time = parseTime(message.value(QStringLiteral("timestamp")));
+    const bool fromSubagent
+        = !message.value(QStringLiteral("parent_tool_use_id")).toString().isEmpty();
+    const qint64 tokens = promptTokens(reply.value(QStringLiteral("usage")).toObject());
 
     QList<LogEvent> events;
+    if (!fromSubagent && tokens > 0)
+    {
+        LogEvent event;
+        event.type = LogEvent::Type::Context;
+        event.time = time;
+        event.contextTokens = tokens;
+        events.append(event);
+    }
     for (const QJsonValue& value : content)
     {
         const QJsonObject block = value.toObject();
         const QString type = block.value(QStringLiteral("type")).toString();
 
         LogEvent event;
+        event.time = time;
         if (type == QStringLiteral("text"))
         {
             event.type = LogEvent::Type::Text;
@@ -90,8 +111,8 @@ static QList<LogEvent> guildEvents(const QJsonObject& message)
     const QString name = message.value(QStringLiteral("event")).toString();
 
     LogEvent event;
-    event.time = QDateTime::fromString(message.value(QStringLiteral("time")).toString(),
-                                       Qt::ISODateWithMs);
+    event.time = parseTime(message.value(QStringLiteral("time")));
+    event.message = message.value(QStringLiteral("message")).toString();
 
     if (name == QStringLiteral("started"))
     {

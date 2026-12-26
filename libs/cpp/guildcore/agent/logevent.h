@@ -14,8 +14,7 @@ struct TurnUsage
     qint64 output = 0;
     qint64 contextWindow = 0;
 
-    qint64 contextTokens() const;
-    double contextPercent() const;
+    double contextPercent(qint64 contextTokens) const;
 };
 
 struct LogEvent
@@ -23,6 +22,7 @@ struct LogEvent
     enum class Type
     {
         TurnStarted,
+        Context,
         Text,
         Tool,
         Result,
@@ -31,8 +31,10 @@ struct LogEvent
 
     Type type = Type::Text;
     QString text;
+    QString message;
     QString sender;
     QDateTime time;
+    qint64 contextTokens = 0;
     TurnUsage usage;
     bool failed = false;
 };
