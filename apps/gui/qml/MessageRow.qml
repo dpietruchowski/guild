@@ -88,36 +88,28 @@ Item {
             height: root.startsGroup ? 18 : 6
         }
 
-        Item {
+        Rectangle {
+            objectName: "bubble"
             visible: root.written
             width: parent.width
-            height: visible ? bubble.height : 0
+            height: visible ? writtenText.implicitHeight + 20 : 0
+            radius: 12
+            color: Theme.bubble
+            opacity: root.waiting ? 0.6 : 1.0
 
-            Rectangle {
-                id: bubble
-                objectName: "bubble"
-                anchors.right: parent.right
-                width: writtenText.width + 28
-                height: writtenText.implicitHeight + 18
-                radius: 16
-                color: Theme.bubble
-                opacity: root.waiting ? 0.6 : 1.0
-
-                RichBody {
-                    id: writtenText
-                    objectName: "messageText"
-                    x: 14
-                    y: 9
-                    width: Math.min(Math.ceil(implicitWidth), column.width * 0.75 - 28)
-                    text: root.written ? root.richText : ""
-                }
+            RichBody {
+                id: writtenText
+                objectName: "messageText"
+                x: Theme.gutter
+                y: 10
+                width: parent.width - x - 64
+                text: root.written ? root.richText : ""
             }
 
             Text {
-                anchors.right: bubble.left
-                anchors.rightMargin: 8
-                anchors.bottom: bubble.bottom
-                anchors.bottomMargin: 9
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                y: 13
                 text: root.clock
                 color: Theme.textMuted
                 font.pixelSize: 11
@@ -187,9 +179,9 @@ Item {
         Text {
             objectName: "waitingText"
             visible: root.waiting
-            width: parent.width
+            x: Theme.gutter
+            width: parent.width - x
             topPadding: 3
-            horizontalAlignment: root.written ? Text.AlignRight : Text.AlignLeft
             text: root.agentStopped ? "Waiting until the agent is started" : "Waiting for its turn"
             color: Theme.textMuted
             font.pixelSize: Theme.smallSize
