@@ -31,6 +31,8 @@ FROM toolchain
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         fonts-dejavu-core \
+        python3 \
+        python3-venv \
         qml6-module-qtqml \
         qml6-module-qtqml-models \
         qml6-module-qtqml-workerscript \
