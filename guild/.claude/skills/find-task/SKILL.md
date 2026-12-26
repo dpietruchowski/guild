@@ -50,7 +50,7 @@ rg -L -l '^assignee:' /guild/tasks
 Assigned to someone:
 
 ```bash
-rg -l '^assignee: john' /guild/tasks
+rg -l '^assignee: sambor' /guild/tasks
 ```
 
 By priority:

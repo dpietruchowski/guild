@@ -72,6 +72,8 @@ Testing/
 # scratch
 tmp/
 
-# agent runtime state: sessions, credentials, caches
+# agent runtime state: sessions, credentials, caches, memory, clones
 guild/agents/*/home/
 guild/agents/*/mailbox/
+guild/agents/*/memory/
+guild/agents/*/projects/

@@ -46,7 +46,7 @@ round of questions, specific, not a questionnaire.
 ```markdown
 ---
 description: one line, what will be true when this is done
-assignee: john
+assignee: sambor
 status: open
 priority: high
 ---

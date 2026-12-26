@@ -1,2 +1,0 @@
-- [guild-docs-are-english](guild-docs-are-english.md) — conversation in Polish, everything written in English
-- [idea-md-is-not-binding](idea-md-is-not-binding.md) — doc/idea.md is loose thinking, rewrite it freely
