@@ -14,6 +14,8 @@ enum class AgentState
     Working
 };
 
+QString agentStateName(AgentState state);
+
 struct AgentStatus
 {
     QString name;

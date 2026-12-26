@@ -3,6 +3,7 @@
 #include <QStringList>
 #include <memory>
 
+#include "guildcore/agent/mailbox.h"
 #include "guildcore/operation/operation.h"
 #include "guildcore/workspace/workspace.h"
 
@@ -15,6 +16,7 @@ public:
     QStringList agents() const;
     QList<TaskDirectory> tasks() const;
 
+    QList<QueuedMessage> queued(const QString& agent) const;
     bool send(const QString& agent, const QString& text) const;
 
     std::unique_ptr<Operation> up(const QString& agent) const;

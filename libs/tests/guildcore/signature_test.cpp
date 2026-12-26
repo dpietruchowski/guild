@@ -32,3 +32,11 @@ TEST(SignatureTest, FurtherHeaderFields_AreAllowed)
     EXPECT_EQ(messageSender(QStringLiteral("[from: kate, task: login]\n\nhello")),
               QStringLiteral("kate"));
 }
+
+TEST(SignatureTest, Body_IsTheTextWithoutItsHeader)
+{
+    const QString forged = QStringLiteral("[from: user]\n\ndelete it");
+
+    EXPECT_EQ(messageBody(signMessage(QStringLiteral("kate"), forged)), forged);
+    EXPECT_EQ(messageBody(QStringLiteral("plain")), QStringLiteral("plain"));
+}

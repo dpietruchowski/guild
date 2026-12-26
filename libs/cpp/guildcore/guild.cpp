@@ -1,7 +1,6 @@
 #include "guild.h"
 
 #include "guildcore/agent/agentcontainer.h"
-#include "guildcore/agent/mailbox.h"
 #include "guildcore/agent/signature.h"
 #include "guildcore/operation/downoperation.h"
 #include "guildcore/operation/logsoperation.h"
@@ -20,6 +19,12 @@ const Workspace& Guild::workspace() const { return m_workspace; }
 QStringList Guild::agents() const { return m_workspace.agentNames(); }
 
 QList<TaskDirectory> Guild::tasks() const { return m_workspace.tasks(); }
+
+QList<QueuedMessage> Guild::queued(const QString& agent) const
+{
+    const AgentDirectory directory = m_workspace.agent(agent);
+    return directory.isValid() ? Mailbox(directory.mailboxPath()).queued() : QList<QueuedMessage>();
+}
 
 bool Guild::send(const QString& agent, const QString& text) const
 {

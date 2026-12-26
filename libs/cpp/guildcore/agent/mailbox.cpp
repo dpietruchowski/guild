@@ -1,10 +1,11 @@
 #include "mailbox.h"
 
-#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QSaveFile>
 #include <QUuid>
+
+static const QString TIME_FORMAT = QStringLiteral("yyyyMMdd'T'HHmmsszzz");
 
 static QStringList messagesIn(const QString& directory)
 {
@@ -25,9 +26,8 @@ QString Mailbox::enqueue(const QString& text) const
         return QString();
     }
 
-    const QString id
-        = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd'T'HHmmsszzz"))
-        + QLatin1Char('-') + QUuid::createUuid().toString(QUuid::Id128).left(8);
+    const QString id = QDateTime::currentDateTimeUtc().toString(TIME_FORMAT) + QLatin1Char('-')
+        + QUuid::createUuid().toString(QUuid::Id128).left(8);
     const QString draft = inboxPath() + QStringLiteral("/.") + id;
 
     QFile file(draft);
@@ -78,6 +78,24 @@ bool Mailbox::complete(const QString& id) const
 }
 
 int Mailbox::queuedCount() const { return messagesIn(inboxPath()).size(); }
+
+QList<QueuedMessage> Mailbox::queued() const
+{
+    QList<QueuedMessage> messages;
+    for (const QString& id : messagesIn(inboxPath()))
+    {
+        QFile file(inboxPath() + QLatin1Char('/') + id);
+        if (!file.open(QIODevice::ReadOnly))
+        {
+            continue;
+        }
+
+        QDateTime time = QDateTime::fromString(id.section(QLatin1Char('-'), 0, 0), TIME_FORMAT);
+        time.setTimeSpec(Qt::UTC);
+        messages.append({ id, QString::fromUtf8(file.readAll()), time });
+    }
+    return messages;
+}
 
 QString Mailbox::currentMessage() const
 {

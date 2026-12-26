@@ -13,10 +13,17 @@ QString signMessage(const QString& sender, const QString& text)
     return QStringLiteral("[from: ") + sender + QStringLiteral("]\n\n") + text;
 }
 
-QString messageSender(const QString& text)
+static QRegularExpressionMatch matchHeader(const QString& text)
 {
     static const QRegularExpression header(
-        QStringLiteral("^\\[from: ([^\\],\\n]+)[^\\]\\n]*\\]\\n"));
-    const QRegularExpressionMatch match = header.match(text);
+        QStringLiteral("^\\[from: ([^\\],\\n]+)[^\\]\\n]*\\]\\n\\n?"));
+    return header.match(text);
+}
+
+QString messageSender(const QString& text)
+{
+    const QRegularExpressionMatch match = matchHeader(text);
     return match.hasMatch() ? match.captured(1) : USER;
 }
+
+QString messageBody(const QString& text) { return text.mid(matchHeader(text).capturedLength()); }

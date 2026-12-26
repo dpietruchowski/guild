@@ -50,22 +50,6 @@ static int listTasks(const Guild& guild)
     return 0;
 }
 
-static QString stateName(AgentState state)
-{
-    switch (state)
-    {
-        case AgentState::Unknown:
-            return QStringLiteral("unknown");
-        case AgentState::Stopped:
-            return QStringLiteral("stopped");
-        case AgentState::Idle:
-            return QStringLiteral("idle");
-        case AgentState::Working:
-            return QStringLiteral("working");
-    }
-    return QString();
-}
-
 static int unknownAgent(const QString& agent)
 {
     QTextStream(stderr) << "guild: unknown agent: " << agent << '\n';
@@ -107,7 +91,7 @@ static int showStatus(const Guild& guild, const QStringList& agents)
     {
         if (agents.contains(status.name))
         {
-            out << status.name.leftJustified(12) << stateName(status.state).leftJustified(9)
+            out << status.name.leftJustified(12) << agentStateName(status.state).leftJustified(9)
                 << status.queued << " queued\n";
         }
     }

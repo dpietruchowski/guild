@@ -2,6 +2,22 @@
 
 #include "mailbox.h"
 
+QString agentStateName(AgentState state)
+{
+    switch (state)
+    {
+        case AgentState::Unknown:
+            return QStringLiteral("unknown");
+        case AgentState::Stopped:
+            return QStringLiteral("stopped");
+        case AgentState::Idle:
+            return QStringLiteral("idle");
+        case AgentState::Working:
+            return QStringLiteral("working");
+    }
+    return QString();
+}
+
 StatusQuery::StatusQuery(const Workspace& workspace, QObject* parent)
     : QObject(parent)
     , m_workspace(workspace)

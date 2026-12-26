@@ -1,7 +1,16 @@
 #pragma once
 #include <QByteArray>
+#include <QDateTime>
+#include <QList>
 #include <QString>
 #include <QStringList>
+
+struct QueuedMessage
+{
+    QString id;
+    QString text;
+    QDateTime time;
+};
 
 class Mailbox
 {
@@ -16,6 +25,7 @@ public:
     bool complete(const QString& id) const;
 
     int queuedCount() const;
+    QList<QueuedMessage> queued() const;
     QString currentMessage() const;
     QStringList unfinished() const;
 
