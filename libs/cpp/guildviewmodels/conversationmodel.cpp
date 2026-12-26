@@ -5,6 +5,7 @@
 
 #include "guildcore/agent/signature.h"
 #include "richtext.h"
+#include "steptext.h"
 
 static constexpr qint64 GROUP_GAP_SECONDS = 300;
 
@@ -42,12 +43,6 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const
             return entry.time.toLocalTime();
         case StepsRole:
             return entry.steps;
-        case PeersRole:
-            return entry.peers;
-        case DetailsRole:
-            return QVariant::fromValue(entry.details);
-        case FailedRole:
-            return entry.failed;
         case WaitingRole:
             return index.row() >= m_entries.size();
         case StartsGroupRole:
@@ -62,17 +57,10 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const
 QHash<int, QByteArray> ConversationModel::roleNames() const
 {
     return {
-        { KindRole, "kind" },
-        { AuthorRole, "author" },
-        { BodyRole, "body" },
-        { RichTextRole, "richText" },
-        { TimeRole, "time" },
-        { StepsRole, "steps" },
-        { PeersRole, "peers" },
-        { DetailsRole, "details" },
-        { FailedRole, "failed" },
-        { WaitingRole, "waiting" },
-        { StartsGroupRole, "startsGroup" },
+        { KindRole, "kind" },           { AuthorRole, "author" },
+        { BodyRole, "body" },           { RichTextRole, "richText" },
+        { TimeRole, "time" },           { StepsRole, "steps" },
+        { WaitingRole, "waiting" },     { StartsGroupRole, "startsGroup" },
         { StartsDayRole, "startsDay" },
     };
 }
@@ -92,33 +80,19 @@ void ConversationModel::append(const LogEvent& event)
             }
             if (isUser(event.sender))
             {
-                m_turn = this;
+                appendEntry({ Kind::Message, event.sender, messageBody(event.text), event.time });
             }
-            else
-            {
-                openAside(event);
-            }
-            m_turn->appendEntry({ Kind::Message,
-                                  event.sender,
-                                  messageBody(event.text),
-                                  event.time,
-                                  {},
-                                  event.message });
             break;
         case LogEvent::Type::Text:
-            m_turn->appendEntry({ Kind::Message, m_agent, event.text, event.time });
+            appendEntry({ Kind::Message, m_agent, event.text, event.time });
             break;
         case LogEvent::Type::Tool:
-            m_turn->appendStep(event);
+            appendStep(event);
             break;
         case LogEvent::Type::TurnFinished:
             if (event.failed)
             {
-                m_turn->appendEntry({ Kind::Failure, m_agent, event.text, event.time });
-                if (isAside())
-                {
-                    markAsideFailed();
-                }
+                appendEntry({ Kind::Failure, m_agent, event.text, event.time });
             }
             break;
         case LogEvent::Type::Context:
@@ -165,8 +139,6 @@ void ConversationModel::setQueued(const QList<QueuedMessage>& queued)
     }
 }
 
-bool ConversationModel::isAside() const { return m_turn != this; }
-
 QString ConversationModel::kindName(Kind kind)
 {
     switch (kind)
@@ -177,8 +149,6 @@ QString ConversationModel::kindName(Kind kind)
             return QStringLiteral("steps");
         case Kind::Failure:
             return QStringLiteral("failure");
-        case Kind::Aside:
-            return QStringLiteral("aside");
     }
     return QString();
 }
@@ -222,49 +192,12 @@ void ConversationModel::appendStep(const LogEvent& event)
 {
     if (m_entries.isEmpty() || m_entries.last().kind != Kind::Steps)
     {
-        appendEntry({ Kind::Steps, m_agent, QString(), event.time, { event.text } });
+        appendEntry({ Kind::Steps, m_agent, QString(), event.time, { stepText(event) } });
         return;
     }
-    m_entries.last().steps.append(event.text);
-    notifyLastEntry({ StepsRole });
-}
-
-void ConversationModel::openAside(const LogEvent& event)
-{
-    const auto day = [](const QDateTime& time) { return time.toLocalTime().date(); };
-    if (m_entries.isEmpty() || m_entries.last().kind != Kind::Aside
-        || day(m_entries.last().time) != day(event.time))
-    {
-        Entry aside;
-        aside.kind = Kind::Aside;
-        aside.time = event.time;
-        aside.peers = QStringList { event.sender };
-        aside.details = new ConversationModel(m_agent, this);
-        appendEntry(aside);
-    }
-    else
-    {
-        Entry& aside = m_entries.last();
-        aside.time = event.time;
-        if (!aside.peers.contains(event.sender))
-        {
-            aside.peers.append(event.sender);
-        }
-        notifyLastEntry({ TimeRole, PeersRole });
-    }
-    m_turn = m_entries.last().details;
-}
-
-void ConversationModel::markAsideFailed()
-{
-    m_entries.last().failed = true;
-    notifyLastEntry({ FailedRole });
-}
-
-void ConversationModel::notifyLastEntry(const QList<int>& roles)
-{
+    m_entries.last().steps.append(stepText(event));
     const QModelIndex last = index(int(m_entries.size()) - 1);
-    emit dataChanged(last, last, roles);
+    emit dataChanged(last, last, { StepsRole });
 }
 
 void ConversationModel::removeWaiting(int waitingIndex)

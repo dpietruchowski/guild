@@ -3,7 +3,6 @@
         <file>qmldir</file>
         <file>Theme.qml</file>
         <file>AgentCard.qml</file>
-        <file>AsideRow.qml</file>
         <file>Composer.qml</file>
         <file>ContextGauge.qml</file>
         <file>ConversationHeader.qml</file>

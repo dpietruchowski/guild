@@ -20,9 +20,6 @@ public:
         RichTextRole,
         TimeRole,
         StepsRole,
-        PeersRole,
-        DetailsRole,
-        FailedRole,
         WaitingRole,
         StartsGroupRole,
         StartsDayRole
@@ -36,15 +33,13 @@ public:
 
     void append(const LogEvent& event);
     void setQueued(const QList<QueuedMessage>& messages);
-    bool isAside() const;
 
 private:
     enum class Kind
     {
         Message,
         Steps,
-        Failure,
-        Aside
+        Failure
     };
 
     struct Entry
@@ -55,9 +50,6 @@ private:
         QDateTime time;
         QStringList steps;
         QString id;
-        QStringList peers;
-        ConversationModel* details = nullptr;
-        bool failed = false;
     };
 
     static QString kindName(Kind kind);
@@ -68,13 +60,9 @@ private:
 
     void appendEntry(const Entry& entry);
     void appendStep(const LogEvent& event);
-    void openAside(const LogEvent& event);
-    void markAsideFailed();
-    void notifyLastEntry(const QList<int>& roles);
     void removeWaiting(int index);
 
     QString m_agent;
     QList<Entry> m_entries;
     QList<Entry> m_waiting;
-    ConversationModel* m_turn = this;
 };

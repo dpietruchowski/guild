@@ -65,7 +65,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 agent: window.agent
-                onAgentRequested: name => window.guild.select(name)
             }
 
             Composer {

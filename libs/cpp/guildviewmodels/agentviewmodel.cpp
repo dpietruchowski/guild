@@ -1,5 +1,7 @@
 #include "agentviewmodel.h"
 
+#include "steptext.h"
+
 AgentViewModel::AgentViewModel(const Guild& guild, const QString& name, QObject* parent)
     : QObject(parent)
     , m_guild(guild)
@@ -130,14 +132,14 @@ void AgentViewModel::receive(const LogEvent& event)
             emit contextChanged();
             break;
         case LogEvent::Type::Text:
-            if (!m_replaying && !m_viewed && !m_conversation.isAside())
+            if (!m_replaying && !m_viewed)
             {
                 ++m_unread;
                 emit unreadChanged();
             }
             break;
         case LogEvent::Type::Tool:
-            m_lastStep = event.text;
+            m_lastStep = stepText(event);
             emit activityChanged();
             break;
         case LogEvent::Type::Result:

@@ -10,19 +10,13 @@ Item {
     required property string richText
     required property date time
     required property var steps
-    required property var peers
-    required property var details
-    required property bool failed
     required property bool waiting
     required property bool startsGroup
     required property bool startsDay
 
     property bool agentStopped: false
     readonly property bool written: kind === "message" && author === "user"
-    readonly property bool ownWork: !written && kind !== "aside"
     readonly property string clock: isNaN(time.getTime()) ? "" : Qt.formatTime(time, "HH:mm")
-
-    signal agentRequested(string name)
 
     implicitHeight: column.implicitHeight
     height: implicitHeight
@@ -32,7 +26,7 @@ Item {
     }
 
     Rectangle {
-        visible: root.ownWork
+        visible: !root.written
         y: root.startsGroup ? gap.y + gap.height : 0
         width: 2
         height: parent.height - y
@@ -137,20 +131,6 @@ Item {
                 text: root.clock
                 color: Theme.textMuted
                 font.pixelSize: 11
-            }
-        }
-
-        Loader {
-            active: root.kind === "aside"
-            visible: active
-            x: Theme.gutter
-            width: parent.width - x
-            sourceComponent: AsideRow {
-                peers: root.peers
-                details: root.details
-                clock: root.clock
-                failed: root.failed
-                onAgentRequested: name => root.agentRequested(name)
             }
         }
 

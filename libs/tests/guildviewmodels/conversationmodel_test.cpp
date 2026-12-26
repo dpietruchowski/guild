@@ -17,19 +17,6 @@ protected:
         return event;
     }
 
-    static LogEvent mail(const QString& sender, const QString& text, int second)
-    {
-        LogEvent started = event(LogEvent::Type::TurnStarted,
-                                 QStringLiteral("[from: %1]\n\n%2").arg(sender, text), second);
-        started.sender = sender;
-        return started;
-    }
-
-    const ConversationModel* detailsOf(int row) const
-    {
-        return value(row, ConversationModel::DetailsRole).value<ConversationModel*>();
-    }
-
     QVariant value(int row, ConversationModel::Role role) const
     {
         return model.data(model.index(row), role);
@@ -61,66 +48,20 @@ TEST_F(ConversationModelTest, Turn_ShowsWhoSaidWhat)
     EXPECT_EQ(value(1, ConversationModel::AuthorRole).toString(), QStringLiteral("john"));
 }
 
-TEST_F(ConversationModelTest, TurnForAnotherAgent_IsOneRowWithoutItsContent)
+TEST_F(ConversationModelTest, TurnStartedByAnotherAgent_ShowsOnlyWhatTheAgentDid)
 {
-    model.append(event(LogEvent::Type::TurnStarted, QStringLiteral("hi")));
-    model.append(mail(QStringLiteral("kate"), QStringLiteral("review it"), 10));
-    EXPECT_TRUE(model.isAside());
-    model.append(event(LogEvent::Type::Tool, QStringLiteral("Bash git diff"), 11));
-    model.append(event(LogEvent::Type::Text, QStringLiteral("looks good"), 12));
-    model.append(event(LogEvent::Type::TurnFinished, QString(), 13));
+    LogEvent started = event(LogEvent::Type::TurnStarted, QStringLiteral("[from: kate]\n\nsecret"));
+    started.sender = QStringLiteral("kate");
+    model.append(started);
+    model.append(event(LogEvent::Type::Tool, QStringLiteral("Bash git diff"), 1));
+    LogEvent mail = event(LogEvent::Type::Tool, QStringLiteral("Bash guild send kate secret"), 2);
+    mail.receivers = QStringList { QStringLiteral("kate") };
+    model.append(mail);
+    model.append(event(LogEvent::Type::Text, QStringLiteral("kate is free"), 3));
 
-    EXPECT_EQ(bodies(), QStringList({ "hi", "" }));
-    EXPECT_EQ(value(1, ConversationModel::KindRole).toString(), QStringLiteral("aside"));
-    EXPECT_EQ(value(1, ConversationModel::PeersRole).toStringList(), QStringList({ "kate" }));
-    EXPECT_FALSE(value(1, ConversationModel::FailedRole).toBool());
-
-    const ConversationModel* details = detailsOf(1);
-    ASSERT_NE(details, nullptr);
-    ASSERT_EQ(details->rowCount(), 3);
-    EXPECT_EQ(details->data(details->index(0), ConversationModel::BodyRole).toString(),
-              QStringLiteral("review it"));
-    EXPECT_EQ(details->data(details->index(0), ConversationModel::AuthorRole).toString(),
-              QStringLiteral("kate"));
-    EXPECT_EQ(details->data(details->index(1), ConversationModel::StepsRole).toStringList(),
-              QStringList({ "Bash git diff" }));
-    EXPECT_EQ(details->data(details->index(2), ConversationModel::BodyRole).toString(),
-              QStringLiteral("looks good"));
-}
-
-TEST_F(ConversationModelTest, NeighbouringTurnsForOtherAgents_ShareOneRow)
-{
-    model.append(mail(QStringLiteral("kate"), QStringLiteral("one"), 0));
-    model.append(mail(QStringLiteral("adam"), QStringLiteral("two"), 1000));
-    const LogEvent last = mail(QStringLiteral("kate"), QStringLiteral("three"), 2000);
-    model.append(last);
-
-    ASSERT_EQ(model.rowCount(), 1);
-    EXPECT_EQ(value(0, ConversationModel::PeersRole).toStringList(),
-              QStringList({ "kate", "adam" }));
-    EXPECT_EQ(value(0, ConversationModel::TimeRole).toDateTime(), last.time);
-    EXPECT_EQ(detailsOf(0)->rowCount(), 3);
-
-    model.append(event(LogEvent::Type::TurnStarted, QStringLiteral("hi"), 2001));
-    EXPECT_FALSE(model.isAside());
-    model.append(event(LogEvent::Type::Text, QStringLiteral("hello"), 2002));
-    model.append(mail(QStringLiteral("kate"), QStringLiteral("four"), 2003));
-    EXPECT_EQ(bodies(), QStringList({ "", "hi", "hello", "" }));
-
-    model.append(mail(QStringLiteral("kate"), QStringLiteral("five"), 86400));
-    EXPECT_EQ(model.rowCount(), 5);
-}
-
-TEST_F(ConversationModelTest, FailedTurnForAnotherAgent_MarksItsRow)
-{
-    model.append(mail(QStringLiteral("kate"), QStringLiteral("review it"), 0));
-    LogEvent finished = event(LogEvent::Type::TurnFinished, QStringLiteral("stopped"));
-    finished.failed = true;
-    model.append(finished);
-
-    ASSERT_EQ(model.rowCount(), 1);
-    EXPECT_TRUE(value(0, ConversationModel::FailedRole).toBool());
-    EXPECT_EQ(detailsOf(0)->rowCount(), 2);
+    EXPECT_EQ(bodies(), QStringList({ "", "kate is free" }));
+    EXPECT_EQ(value(0, ConversationModel::StepsRole).toStringList(),
+              QStringList({ "Bash git diff", "Message to kate" }));
 }
 
 TEST_F(ConversationModelTest, NeighbouringSteps_ShareOneRow)

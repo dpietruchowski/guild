@@ -158,25 +158,19 @@ TEST_F(WindowTest, PowerButton_StartsAndStopsTheAgent)
     ASSERT_TRUE(reachesState(QStringLiteral("stopped")));
 }
 
-TEST_F(WindowTest, TurnForAnotherAgent_KeepsItsContentUntilAsked)
+TEST_F(WindowTest, TurnStartedByAnotherAgent_LooksLikeAnyOther)
 {
     appendLog(R"({"type":"guild","event":"started","message":"1","from":"kate",)"
-              R"("text":"[from: kate]\n\nfirst line\n\nsecond line"})");
+              R"("text":"[from: kate]\n\nsecret"})");
+    appendLog(R"({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash",)"
+              R"("input":{"command":"guild send kate secret"}},{"type":"text","text":"done"}]}})");
     open();
 
     ASSERT_TRUE(
-        QTest::qWaitFor([this]() { return item(QStringLiteral("asideSummary")) != nullptr; }));
-    EXPECT_EQ(textOf(QStringLiteral("asideSummary")), QStringLiteral("▸ worked with kate"));
+        QTest::qWaitFor([this]() { return item(QStringLiteral("stepsSummary")) != nullptr; }));
+    EXPECT_EQ(textOf(QStringLiteral("stepsSummary")), QStringLiteral("Message to kate"));
+    EXPECT_TRUE(textOf(QStringLiteral("messageText")).contains(QStringLiteral("done")));
     EXPECT_EQ(item(QStringLiteral("bubble")), nullptr);
-    EXPECT_EQ(item(QStringLiteral("asideText")), nullptr);
-
-    click(QStringLiteral("asideSummary"));
-    ASSERT_NE(item(QStringLiteral("asideText")), nullptr);
-    EXPECT_TRUE(textOf(QStringLiteral("asideText")).contains(QStringLiteral("second line")));
-
-    click(QStringLiteral("asidePeer"));
-    EXPECT_EQ(textOf(QStringLiteral("headerName")), QStringLiteral("kate"));
-    EXPECT_NE(item(QStringLiteral("emptyConversation")), nullptr);
 }
 
 TEST_F(WindowTest, Colour_FollowsTheAgent)

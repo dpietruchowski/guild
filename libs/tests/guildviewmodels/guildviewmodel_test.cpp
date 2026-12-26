@@ -103,22 +103,13 @@ TEST_F(GuildViewModelTest, Unread_CountsLiveRepliesOfTheOtherAgents)
     EXPECT_EQ(john->unread(), 0);
 }
 
-TEST_F(GuildViewModelTest, Unread_LeavesOutTurnsForOtherAgents)
+TEST_F(GuildViewModelTest, LastStep_DoesNotQuoteMail)
 {
-    const QByteArray reply
-        = R"({"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}})";
+    appendLog(R"({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash",)"
+              R"("input":{"command":"guild send kate secret"}}]}})");
     GuildViewModel guild((Workspace(root)));
-    AgentViewModel* john = guild.agents()->find(QStringLiteral("john"));
-    guild.select(QStringLiteral("kate"));
 
-    appendLog(R"({"type":"guild","event":"started","message":"1","from":"kate",)"
-              R"("text":"[from: kate]\n\nhi"})");
-    appendLog(reply);
-    appendLog(R"({"type":"guild","event":"started","message":"2","from":"user","text":"hi"})");
-    appendLog(reply);
-
-    ASSERT_TRUE(QTest::qWaitFor([&]() { return john->conversation()->rowCount() == 3; }));
-    EXPECT_EQ(john->unread(), 1);
+    EXPECT_EQ(guild.current()->lastStep(), QStringLiteral("Message to kate"));
 }
 
 TEST_F(GuildViewModelTest, Context_IsTheLastCallAndNotTheSumOfTheTurn)

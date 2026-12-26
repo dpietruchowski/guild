@@ -9,6 +9,8 @@ add_library(guildviewmodels STATIC
     guildviewmodel.cpp
     richtext.h
     richtext.cpp
+    steptext.h
+    steptext.cpp
 )
 
 target_link_libraries(guildviewmodels
