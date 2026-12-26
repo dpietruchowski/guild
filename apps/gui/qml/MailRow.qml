@@ -18,13 +18,12 @@ Column {
         width: parent.width
         height: 22
 
-        TapHandler {
-            onTapped: root.expanded = !root.expanded
-        }
-
-        HoverHandler {
-            id: hover
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onClicked: root.expanded = !root.expanded
         }
 
         Row {
@@ -38,12 +37,10 @@ Column {
                 font.pixelSize: Theme.quietSize
             }
 
-            Rectangle {
+            Crest {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 8
-                height: 8
-                radius: 4
-                color: Theme.agentColor(root.peer)
+                width: 13
+                name: root.peer
             }
 
             Text {
@@ -74,7 +71,7 @@ Column {
             text: root.expanded ? "▾" : root.body.replace(/\s+/g, " ")
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: hover.hovered ? Theme.text : Theme.textMuted
+            color: area.containsMouse ? Theme.text : Theme.textMuted
             font.pixelSize: Theme.quietSize
         }
     }

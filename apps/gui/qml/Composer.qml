@@ -7,8 +7,6 @@ Column {
     id: root
 
     property QtObject agent
-    property double now: Date.now()
-    readonly property bool working: agent ? agent.state === "working" : false
 
     signal sent()
 
@@ -17,14 +15,6 @@ Column {
             input.clear()
             sent()
         }
-    }
-
-    function elapsed() {
-        const started = agent ? agent.turnStarted.getTime() : NaN
-        const seconds = Math.max(0, Math.floor((now - started) / 1000))
-        if (isNaN(seconds))
-            return ""
-        return seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s"
     }
 
     onAgentChanged: {
@@ -37,15 +27,8 @@ Column {
 
     leftPadding: (width - columnWidth) / 2
     rightPadding: leftPadding
-    spacing: 6
-
-    Timer {
-        interval: 1000
-        repeat: true
-        triggeredOnStart: true
-        running: root.working
-        onTriggered: root.now = Date.now()
-    }
+    bottomPadding: 18
+    spacing: 8
 
     Rectangle {
         visible: root.agent ? root.agent.error.length > 0 : false
@@ -82,10 +65,10 @@ Column {
     Rectangle {
         width: root.columnWidth
         height: box.implicitHeight + 16
-        radius: 10
+        radius: 14
         color: Theme.surface
         border.width: 1
-        border.color: input.activeFocus ? Theme.textMuted : Theme.border
+        border.color: input.activeFocus ? Theme.accent : Theme.border
 
         RowLayout {
             id: box
@@ -129,16 +112,5 @@ Column {
                 onClicked: root.submit()
             }
         }
-    }
-
-    Text {
-        objectName: "activityText"
-        width: root.columnWidth
-        height: 22
-        text: root.working ? root.agent.name + " is working · " + root.elapsed() + (root.agent.lastStep.length > 0 ? " · " + root.agent.lastStep : "") : ""
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        color: Theme.textMuted
-        font.pixelSize: Theme.smallSize
     }
 }

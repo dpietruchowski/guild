@@ -25,19 +25,17 @@ Column {
             }
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: hover.hovered ? Theme.text : Theme.textMuted
+            color: area.containsMouse ? Theme.text : Theme.textMuted
             font.pixelSize: Theme.quietSize
         }
 
-        TapHandler {
+        MouseArea {
+            id: area
+            anchors.fill: parent
             enabled: root.count > 1
-            onTapped: root.expanded = !root.expanded
-        }
-
-        HoverHandler {
-            id: hover
-            enabled: root.count > 1
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onClicked: root.expanded = !root.expanded
         }
     }
 

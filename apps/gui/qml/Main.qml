@@ -15,7 +15,14 @@ ApplicationWindow {
     minimumHeight: 420
     visible: true
     title: agent ? agent.name + " – Guild" : "Guild"
-    color: Theme.surface
+    color: Theme.desk
+
+    Binding {
+        target: Theme
+        property: "accent"
+        value: Theme.agentColor(window.agent ? window.agent.name : "")
+        when: window.agent !== null
+    }
 
     Shortcut {
         sequence: "Alt+Up"
@@ -27,20 +34,25 @@ ApplicationWindow {
         onActivated: window.guild.selectNeighbour(1)
     }
 
-    RowLayout {
-        anchors.fill: parent
-        spacing: 0
+    Sidebar {
+        id: sidebar
+        width: 256
+        height: parent.height
+        guild: window.guild
+    }
 
-        Sidebar {
-            Layout.preferredWidth: 240
-            Layout.fillHeight: true
-            guild: window.guild
-        }
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: sidebar.width
+        anchors.topMargin: 12
+        anchors.rightMargin: 12
+        anchors.bottomMargin: 12
+        radius: 16
+        color: Theme.surface
 
         ColumnLayout {
+            anchors.fill: parent
             visible: window.agent !== null
-            Layout.fillWidth: true
-            Layout.fillHeight: true
             spacing: 0
 
             ConversationHeader {
@@ -65,8 +77,7 @@ ApplicationWindow {
 
         Item {
             visible: window.agent === null
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            anchors.fill: parent
 
             Text {
                 objectName: "noAgents"

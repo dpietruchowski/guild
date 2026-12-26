@@ -17,6 +17,8 @@ Item {
 
     property bool agentStopped: false
     readonly property bool written: kind === "message" && author === "user"
+    readonly property bool outgoing: author !== peer
+    readonly property bool ownWork: !written && !(kind === "mail" && !outgoing)
     readonly property string clock: isNaN(time.getTime()) ? "" : Qt.formatTime(time, "HH:mm")
 
     signal agentRequested(string name)
@@ -26,6 +28,26 @@ Item {
 
     HoverHandler {
         id: hover
+    }
+
+    Rectangle {
+        visible: root.ownWork
+        y: root.startsGroup ? gap.y + gap.height : 0
+        width: 2
+        height: parent.height - y
+        color: Theme.thread
+    }
+
+    Rectangle {
+        visible: root.kind === "steps"
+        x: -3
+        y: gap.y + gap.height + 7
+        width: 8
+        height: 8
+        radius: 4
+        color: Theme.surface
+        border.width: 2
+        border.color: Theme.accent
     }
 
     Column {
@@ -61,8 +83,9 @@ Item {
         }
 
         Item {
+            id: gap
             width: 1
-            height: root.startsGroup ? 14 : 4
+            height: root.startsGroup ? 18 : 6
         }
 
         Item {
@@ -76,7 +99,7 @@ Item {
                 anchors.right: parent.right
                 width: writtenText.width + 28
                 height: writtenText.implicitHeight + 18
-                radius: 14
+                radius: 16
                 color: Theme.bubble
                 opacity: root.waiting ? 0.6 : 1.0
 
@@ -103,7 +126,8 @@ Item {
 
         Item {
             visible: root.kind === "message" && !root.written
-            width: parent.width
+            x: Theme.gutter
+            width: parent.width - x
             height: visible ? answer.implicitHeight : 0
 
             RichBody {
@@ -126,12 +150,13 @@ Item {
         Loader {
             active: root.kind === "mail"
             visible: active
-            width: parent.width
+            x: root.ownWork ? Theme.gutter : 0
+            width: parent.width - x
             sourceComponent: MailRow {
                 peer: root.peer
                 body: root.body
                 richText: root.richText
-                outgoing: root.author !== root.peer
+                outgoing: root.outgoing
                 opacity: root.waiting ? 0.6 : 1.0
                 onAgentRequested: name => root.agentRequested(name)
             }
@@ -140,7 +165,8 @@ Item {
         Loader {
             active: root.kind === "steps"
             visible: active
-            width: parent.width
+            x: root.ownWork ? Theme.gutter : 0
+            width: parent.width - x
             sourceComponent: StepsRow {
                 steps: root.steps
             }
@@ -149,7 +175,8 @@ Item {
         Text {
             objectName: "failureText"
             visible: root.kind === "failure"
-            width: parent.width
+            x: Theme.gutter
+            width: parent.width - x
             text: root.body.length > 0 ? "Turn failed: " + root.body : "Turn failed"
             textFormat: Text.PlainText
             wrapMode: Text.Wrap

@@ -84,6 +84,7 @@ protected:
     void click(const QString& name)
     {
         ASSERT_TRUE(QTest::qWaitFor([&]() { return item(name) != nullptr; }));
+        window->grabWindow();
         QQuickItem* target = item(name);
         QTest::mouseClick(
             window, Qt::LeftButton, Qt::NoModifier,
@@ -175,6 +176,20 @@ TEST_F(WindowTest, Mail_UnfoldsAndLeadsToTheOtherAgent)
 
     click(QStringLiteral("mailPeer"));
     EXPECT_EQ(textOf(QStringLiteral("headerName")), QStringLiteral("kate"));
+}
+
+TEST_F(WindowTest, Colour_FollowsTheAgent)
+{
+    open();
+    const auto desk = [this]() { return window->property("color").value<QColor>(); };
+    QTest::qWait(400);
+    const QColor atJohn = desk();
+
+    click(QStringLiteral("agentRow-kate"));
+    EXPECT_TRUE(QTest::qWaitFor([&]() { return desk() != atJohn; }));
+
+    click(QStringLiteral("agentRow-john"));
+    EXPECT_TRUE(QTest::qWaitFor([&]() { return desk() == atJohn; }));
 }
 
 TEST_F(WindowTest, LongConversation_FollowsTheEndUntilScrolledAway)

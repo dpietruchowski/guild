@@ -23,7 +23,7 @@ Button {
     }
 
     background: Rectangle {
-        radius: 6
+        radius: 9
         color: root.primary ? Qt.darker(Theme.accent, root.hovered ? 1.12 : 1.0) : (root.hovered ? Theme.hover : Theme.surface)
         border.width: root.primary && !root.visualFocus ? 0 : 1
         border.color: root.visualFocus ? Theme.text : Theme.border

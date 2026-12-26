@@ -1,50 +1,38 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import "."
 
-Rectangle {
+Item {
     id: root
 
     property QtObject guild
-
-    color: Theme.sidebar
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
         Text {
-            Layout.leftMargin: 18
-            Layout.topMargin: 18
+            Layout.leftMargin: 26
+            Layout.topMargin: 22
+            Layout.bottomMargin: 20
             text: "Guild"
-            color: Theme.sidebarTextStrong
-            font.pixelSize: 19
-            font.weight: Font.Bold
-        }
-
-        Text {
-            Layout.leftMargin: 18
-            Layout.topMargin: 24
-            Layout.bottomMargin: 6
-            text: "Agents"
-            color: Theme.sidebarTextMuted
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+            color: Theme.deskInk
+            font.pixelSize: 26
+            font.weight: Font.Black
+            font.letterSpacing: -0.6
         }
 
         ListView {
             objectName: "agentList"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
+            Layout.leftMargin: 12
             clip: true
-            spacing: 2
+            spacing: 4
             boundsBehavior: Flickable.StopAtBounds
             model: root.guild ? root.guild.agents : null
 
-            delegate: AgentRow {
+            delegate: AgentCard {
                 required property QtObject agent
 
                 width: ListView.view.width
@@ -56,10 +44,13 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            Layout.margins: 18
+            Layout.leftMargin: 26
+            Layout.rightMargin: 22
+            Layout.topMargin: 12
+            Layout.bottomMargin: 20
             text: root.guild ? root.guild.home : ""
             elide: Text.ElideLeft
-            color: Theme.sidebarTextMuted
+            color: Theme.deskMuted
             font.pixelSize: 11
         }
     }

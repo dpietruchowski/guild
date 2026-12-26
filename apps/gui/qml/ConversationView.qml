@@ -18,6 +18,11 @@ Item {
 
     onAgentChanged: jumpToEnd()
 
+    TurnClock {
+        id: clock
+        agent: root.agent
+    }
+
     ListView {
         id: list
         objectName: "conversation"
@@ -28,8 +33,19 @@ Item {
         model: root.agent ? root.agent.conversation : null
 
         footer: Item {
-            width: 1
-            height: 12
+            width: list.width
+            height: clock.running ? 44 : 20
+
+            Text {
+                objectName: "activityText"
+                visible: clock.running
+                x: Math.max(20, (parent.width - Theme.columnWidth) / 2) + Theme.gutter
+                y: 12
+                text: "Working for " + clock.text
+                color: Theme.accent
+                font.pixelSize: Theme.quietSize
+                font.weight: Font.DemiBold
+            }
         }
 
         onContentHeightChanged: if (root.followsEnd) Qt.callLater(list.positionViewAtEnd)
@@ -49,13 +65,23 @@ Item {
         }
     }
 
-    Text {
-        objectName: "emptyConversation"
-        visible: list.count === 0
+    Column {
+        visible: list.count === 0 && root.agent !== null
         anchors.centerIn: parent
-        text: root.agent ? "No messages with " + root.agent.name + " yet" : ""
-        color: Theme.textMuted
-        font.pixelSize: Theme.textSize
+        spacing: 18
+
+        Crest {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 84
+            name: root.agent ? root.agent.name : ""
+        }
+
+        Text {
+            objectName: "emptyConversation"
+            text: root.agent ? "No messages with " + root.agent.name + " yet" : ""
+            color: Theme.textMuted
+            font.pixelSize: Theme.textSize
+        }
     }
 
     FlatButton {
