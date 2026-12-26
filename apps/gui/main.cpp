@@ -1,7 +1,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QStandardPaths>
 
+#include "guildviewmodels/appearance.h"
 #include "guildviewmodels/guildviewmodel.h"
 
 int main(int argc, char* argv[])
@@ -12,6 +14,8 @@ int main(int argc, char* argv[])
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     GuildViewModel guild(Workspace::fromEnvironment());
+    Appearance appearance(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+                          + QStringLiteral("/settings.ini"));
 
     QQmlApplicationEngine engine;
     QObject::connect(
@@ -24,7 +28,9 @@ int main(int argc, char* argv[])
             }
         },
         Qt::QueuedConnection);
-    engine.setInitialProperties({ { QStringLiteral("guild"), QVariant::fromValue(&guild) } });
+    engine.setInitialProperties(
+        { { QStringLiteral("guild"), QVariant::fromValue(&guild) },
+          { QStringLiteral("appearance"), QVariant::fromValue(&appearance) } });
     engine.load(QUrl(QStringLiteral("qrc:/gui/Main.qml")));
 
     return QGuiApplication::exec();

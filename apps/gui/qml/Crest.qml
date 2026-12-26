@@ -37,8 +37,8 @@ Item {
     Canvas {
         id: canvas
 
-        readonly property color base: root.away ? Theme.mix(Theme.agentColor(root.name), "#ffffff", 0.45) : Theme.agentColor(root.name)
-        readonly property color charge: Theme.mix(base, "#ffffff", 0.62)
+        readonly property color base: root.away ? Theme.mix(Theme.agentColor(root.name), Theme.surface, 0.45) : Theme.agentColor(root.name)
+        readonly property color charge: Theme.mix(base, Theme.surface, 0.62)
         readonly property int pattern: Theme.crestPattern(root.name)
 
         width: root.width * Screen.devicePixelRatio
@@ -46,6 +46,7 @@ Item {
         scale: 1 / Screen.devicePixelRatio
         transformOrigin: Item.TopLeft
         onBaseChanged: requestPaint()
+        onChargeChanged: requestPaint()
         onPatternChanged: requestPaint()
 
         function polygon(context, points) {

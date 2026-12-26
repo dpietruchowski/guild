@@ -17,7 +17,7 @@ Button {
     contentItem: Text {
         text: root.text
         font: root.font
-        color: root.primary ? "#ffffff" : Theme.text
+        color: root.primary ? Theme.accentInk : Theme.text
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }

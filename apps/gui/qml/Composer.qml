@@ -36,7 +36,7 @@ Column {
         height: errorRow.implicitHeight + 16
         radius: 8
         color: Theme.dangerSurface
-        border.color: "#f1c5c1"
+        border.color: Theme.dangerBorder
 
         RowLayout {
             id: errorRow

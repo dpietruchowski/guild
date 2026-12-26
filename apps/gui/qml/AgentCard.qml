@@ -92,7 +92,7 @@ ItemDelegate {
                         id: count
                         anchors.centerIn: parent
                         text: root.unread > 99 ? "99+" : root.unread
-                        color: "#ffffff"
+                        color: Theme.accentInk
                         font.pixelSize: Theme.smallSize
                         font.weight: Font.Bold
                     }

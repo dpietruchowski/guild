@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include "guildfixture.h"
+#include "guildviewmodels/appearance.h"
 #include "guildviewmodels/guildviewmodel.h"
 #include "qtprinters.h"
 
@@ -34,6 +35,7 @@ protected:
     void TearDown() override
     {
         engine.reset();
+        appearance.reset();
         guild.reset();
         qInstallMessageHandler(previousHandler);
         EXPECT_EQ(warnings, QStringList());
@@ -42,10 +44,13 @@ protected:
 
     void open()
     {
+        engine.reset();
         guild = std::make_unique<GuildViewModel>(Workspace(root));
+        appearance = std::make_unique<Appearance>(root + QStringLiteral("/settings.ini"));
         engine = std::make_unique<QQmlApplicationEngine>();
         engine->setInitialProperties(
-            { { QStringLiteral("guild"), QVariant::fromValue(guild.get()) } });
+            { { QStringLiteral("guild"), QVariant::fromValue(guild.get()) },
+              { QStringLiteral("appearance"), QVariant::fromValue(appearance.get()) } });
         engine->load(QUrl::fromLocalFile(QStringLiteral(GUILD_QML_DIR "/Main.qml")));
         ASSERT_EQ(engine->rootObjects().size(), 1);
         window = qobject_cast<QQuickWindow*>(engine->rootObjects().first());
@@ -100,6 +105,7 @@ protected:
     }
 
     std::unique_ptr<GuildViewModel> guild;
+    std::unique_ptr<Appearance> appearance;
     std::unique_ptr<QQmlApplicationEngine> engine;
     QQuickWindow* window = nullptr;
     QtMessageHandler previousHandler = nullptr;
@@ -185,6 +191,23 @@ TEST_F(WindowTest, Colour_FollowsTheAgent)
 
     click(QStringLiteral("agentRow-john"));
     EXPECT_TRUE(QTest::qWaitFor([&]() { return desk() == atJohn; }));
+}
+
+TEST_F(WindowTest, NightMode_IsRememberedAndCanBeTurnedOff)
+{
+    const auto lightness
+        = [this]() { return window->property("color").value<QColor>().lightness(); };
+    open();
+    EXPECT_GT(lightness(), 128);
+
+    click(QStringLiteral("nightSwitch"));
+    EXPECT_LT(lightness(), 64);
+
+    open();
+    EXPECT_LT(lightness(), 64);
+
+    click(QStringLiteral("nightSwitch"));
+    EXPECT_GT(lightness(), 128);
 }
 
 TEST_F(WindowTest, LongConversation_FollowsTheEndUntilScrolledAway)

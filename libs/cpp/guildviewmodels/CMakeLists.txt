@@ -3,6 +3,8 @@ add_library(guildviewmodels STATIC
     agentlistmodel.cpp
     agentviewmodel.h
     agentviewmodel.cpp
+    appearance.h
+    appearance.cpp
     conversationmodel.h
     conversationmodel.cpp
     guildviewmodel.h

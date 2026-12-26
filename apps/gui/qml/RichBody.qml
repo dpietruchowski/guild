@@ -9,7 +9,7 @@ TextEdit {
     readOnly: true
     selectByMouse: true
     color: Theme.text
-    selectionColor: "#c9d5ff"
+    selectionColor: Theme.selection
     selectedTextColor: Theme.text
     font.pixelSize: Theme.textSize
     onLinkActivated: link => {

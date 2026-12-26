@@ -7,6 +7,7 @@ ApplicationWindow {
     id: window
 
     required property QtObject guild
+    required property QtObject appearance
     readonly property QtObject agent: guild ? guild.current : null
 
     width: 1100
@@ -16,6 +17,12 @@ ApplicationWindow {
     visible: true
     title: agent ? agent.name + " – Guild" : "Guild"
     color: Theme.desk
+
+    Binding {
+        target: Theme
+        property: "dark"
+        value: window.appearance ? window.appearance.dark : false
+    }
 
     Binding {
         target: Theme
@@ -39,6 +46,7 @@ ApplicationWindow {
         width: 256
         height: parent.height
         guild: window.guild
+        appearance: window.appearance
     }
 
     Rectangle {

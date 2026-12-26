@@ -2,24 +2,28 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    property bool dark: false
     property color accent: agentColors[5]
 
-    readonly property color desk: mix(surface, accent, 0.2)
-    readonly property color deskHover: mix(surface, accent, 0.11)
+    readonly property color desk: dark ? mix("#08090c", accent, 0.08) : mix(surface, accent, 0.2)
+    readonly property color deskHover: dark ? mix("#08090c", accent, 0.15) : mix(surface, accent, 0.11)
     readonly property color deskInk: mix(text, accent, 0.45)
-    readonly property color deskMuted: mix("#4a5060", accent, 0.25)
+    readonly property color deskMuted: mix(dark ? "#a5adba" : "#4a5060", accent, 0.25)
     readonly property color bubble: mix(surface, accent, 0.12)
     readonly property color thread: mix(surface, accent, 0.35)
 
-    readonly property color surface: "#ffffff"
-    readonly property color hover: "#f7f8fa"
-    readonly property color line: "#e3e6eb"
-    readonly property color border: "#c4c9d2"
-    readonly property color text: "#1d2129"
-    readonly property color textMuted: "#667085"
-    readonly property color danger: "#c0362c"
-    readonly property color dangerSurface: "#fdf0ef"
-    readonly property color warning: "#b7791f"
+    readonly property color surface: dark ? "#22262f" : "#ffffff"
+    readonly property color hover: dark ? "#2d323d" : "#f7f8fa"
+    readonly property color line: dark ? "#383e4a" : "#e3e6eb"
+    readonly property color border: dark ? "#525a6a" : "#c4c9d2"
+    readonly property color text: dark ? "#e4e7ec" : "#1d2129"
+    readonly property color textMuted: dark ? "#98a2b3" : "#667085"
+    readonly property color danger: dark ? "#f0837a" : "#c0362c"
+    readonly property color dangerSurface: dark ? "#3a2322" : "#fdf0ef"
+    readonly property color dangerBorder: dark ? "#6b3a36" : "#f1c5c1"
+    readonly property color warning: dark ? "#dba84a" : "#b7791f"
+    readonly property color accentInk: dark ? "#14161b" : "#ffffff"
+    readonly property color selection: dark ? "#3a4b78" : "#c9d5ff"
 
     readonly property int textSize: 15
     readonly property int quietSize: 13
@@ -34,10 +38,11 @@ QtObject {
         }
     }
 
-    readonly property var agentColors: [
+    readonly property var dayColors: [
         "#6a4cc0", "#8d3a90", "#0b7873", "#8f5a12", "#3a7634",
         "#3d5675", "#5b6b14", "#1f7391", "#2b5fc2"
     ]
+    readonly property var agentColors: dark ? dayColors.map(color => mix(color, "#ffffff", 0.4)) : dayColors
 
     function mix(from, to, amount) {
         const a = Qt.color(from)

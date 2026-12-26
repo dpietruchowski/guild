@@ -7,8 +7,9 @@
 #include <QTextDocument>
 #include <QTextTable>
 
-static const QColor CODE_BACKGROUND(QStringLiteral("#f1f2f5"));
-static const QColor TABLE_BORDER(QStringLiteral("#d5d9e0"));
+static const QColor CODE_BACKGROUND(128, 138, 160, 32);
+static const QColor TABLE_BORDER(128, 138, 160, 96);
+static const QColor LINK_COLOR(QStringLiteral("#4a7be0"));
 static constexpr qreal BLOCK_MARGIN = 8;
 static constexpr qreal CELL_PADDING = 6;
 
@@ -49,6 +50,27 @@ static bool isCode(const QTextBlock& block)
     const QTextBlockFormat format = block.blockFormat();
     return format.hasProperty(QTextFormat::BlockCodeFence)
         || format.hasProperty(QTextFormat::BlockCodeLanguage) || format.nonBreakableLines();
+}
+
+static void styleLinks(QTextDocument& document)
+{
+    QTextCharFormat link;
+    link.setForeground(LINK_COLOR);
+
+    for (QTextBlock block = document.begin(); block.isValid(); block = block.next())
+    {
+        for (const QTextLayout::FormatRange& range : block.textFormats())
+        {
+            if (range.format.isAnchor())
+            {
+                QTextCursor cursor(block);
+                cursor.setPosition(block.position() + range.start);
+                cursor.setPosition(block.position() + range.start + range.length,
+                                   QTextCursor::KeepAnchor);
+                cursor.mergeCharFormat(link);
+            }
+        }
+    }
 }
 
 static void styleTables(QTextDocument& document)
@@ -132,6 +154,7 @@ QString markdownToRichText(const QString& markdown)
                          QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)
                              | QTextDocument::MarkdownNoHTML);
     replaceImagesWithTheirAddresses(document);
+    styleLinks(document);
     styleBlocks(document);
     styleTables(document);
     return bodyOf(document.toHtml());
