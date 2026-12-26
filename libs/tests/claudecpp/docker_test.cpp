@@ -3,6 +3,7 @@
 #include "claudecpp/command/claude.h"
 #include "claudecpp/command/dockerexec.h"
 #include "claudecpp/command/dockerrun.h"
+#include "claudecpp/command/dockerstop.h"
 #include "qtprinters.h"
 
 class DockerExecTest : public ::testing::Test
@@ -122,6 +123,23 @@ TEST_F(DockerRunTest, Hardening_IsEmittedBeforeTheImage)
     EXPECT_EQ(run.arguments(),
               QStringList({ "run", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                             "guild-agent" }));
+}
+
+TEST_F(DockerRunTest, Lifetime_IsEmittedBeforeTheImage)
+{
+    DockerRun run("guild-agent");
+    run.init().restart("unless-stopped");
+
+    EXPECT_EQ(run.arguments(),
+              QStringList({ "run", "--init", "--restart", "unless-stopped", "guild-agent" }));
+}
+
+TEST(DockerStopTest, NamesEveryContainer)
+{
+    const DockerStop stop({ "guild-john", "guild-kate" });
+
+    EXPECT_EQ(stop.program(), QStringLiteral("docker"));
+    EXPECT_EQ(stop.arguments(), QStringList({ "stop", "guild-john", "guild-kate" }));
 }
 
 TEST_F(DockerRunTest, OneShotRunOfClaude)

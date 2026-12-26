@@ -27,6 +27,10 @@ TEST_F(ClaudeTest, Flags_AreEmittedInFixedOrder)
 
 TEST_F(ClaudeTest, OutputFormat_MapsToCliNames)
 {
+    EXPECT_EQ(Claude().inputFormat(InputFormat::Text).arguments(),
+              QStringList({ "--input-format", "text" }));
+    EXPECT_EQ(Claude().inputFormat(InputFormat::StreamJson).arguments(),
+              QStringList({ "--input-format", "stream-json" }));
     EXPECT_EQ(Claude().outputFormat(OutputFormat::Text).arguments().last(), QStringLiteral("text"));
     EXPECT_EQ(Claude().outputFormat(OutputFormat::Json).arguments().last(), QStringLiteral("json"));
     EXPECT_EQ(Claude().outputFormat(OutputFormat::StreamJson).arguments().last(),

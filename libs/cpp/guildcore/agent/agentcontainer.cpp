@@ -6,6 +6,8 @@ static const QString WORKDIR = QStringLiteral("/work");
 static const QString SHARED_DIRECTORY = QStringLiteral("/guild");
 static const QString ROOT_DIRECTORY = QStringLiteral("/");
 static const QString CONTAINER_HOME = QStringLiteral("/home/agent");
+static const QString MAILBOX_DIRECTORY = QStringLiteral("/work/mailbox");
+static const QString WORKER = QStringLiteral("guild-worker");
 static const QString TOKEN_VARIABLE = QStringLiteral("CLAUDE_CODE_OAUTH_TOKEN");
 
 AgentContainer::AgentContainer(const Workspace& workspace, const AgentDirectory& agent,
@@ -25,6 +27,13 @@ QString AgentContainer::imageFromEnvironment()
     }
     return QStringLiteral("guild-agent:latest");
 }
+
+bool AgentContainer::hasTokenInEnvironment()
+{
+    return !qEnvironmentVariable(TOKEN_VARIABLE.toLatin1().constData()).trimmed().isEmpty();
+}
+
+QString AgentContainer::tokenVariable() { return TOKEN_VARIABLE; }
 
 QString AgentContainer::name() const { return QStringLiteral("guild-") + m_agent.name(); }
 
@@ -46,20 +55,6 @@ bool AgentContainer::hasSharedPrompts() const
 
 bool AgentContainer::hasTasks() const { return QFileInfo(m_workspace.tasksPath()).isDir(); }
 
-QString AgentContainer::sessionFile() const
-{
-    if (m_agent.homePath().isEmpty())
-    {
-        return QString();
-    }
-
-    QString project = WORKDIR;
-    project.replace(QLatin1Char('/'), QLatin1Char('-'));
-
-    return m_agent.homePath() + QStringLiteral("/.claude/projects/") + project + QLatin1Char('/')
-        + m_agent.sessionId() + QStringLiteral(".jsonl");
-}
-
 QString AgentContainer::configFile() const
 {
     if (m_agent.homePath().isEmpty())
@@ -69,17 +64,17 @@ QString AgentContainer::configFile() const
     return m_agent.homePath() + QStringLiteral("/.claude.json");
 }
 
-bool AgentContainer::hasSession() const
+DockerRun AgentContainer::createCommand(const Command& claude) const
 {
-    const QString file = sessionFile();
-    return !file.isEmpty() && QFileInfo(file).isFile();
-}
+    QString project = WORKDIR;
+    project.replace(QLatin1Char('/'), QLatin1Char('-'));
+    const QString sessions = CONTAINER_HOME + QStringLiteral("/.claude/projects/") + project;
 
-DockerRun AgentContainer::createCommand() const
-{
     DockerRun run(m_image);
     run.name(name())
         .detach()
+        .init()
+        .restart(QStringLiteral("unless-stopped"))
         .env(QStringLiteral("HOME"), CONTAINER_HOME)
         .passEnv(TOKEN_VARIABLE)
         .mount(m_agent.path(), WORKDIR)
@@ -100,14 +95,9 @@ DockerRun AgentContainer::createCommand() const
         run.mount(m_workspace.tasksPath(), SHARED_DIRECTORY + QStringLiteral("/tasks"));
     }
 
-    run.workdir(WORKDIR).dropCapabilities().noNewPrivileges().run(QStringLiteral("sleep"),
-                                                                  { QStringLiteral("infinity") });
+    run.workdir(WORKDIR).dropCapabilities().noNewPrivileges().run(
+        WORKER,
+        QStringList({ MAILBOX_DIRECTORY, sessions, m_agent.sessionId(), claude.program() })
+            + claude.arguments());
     return run;
-}
-
-DockerExec AgentContainer::execCommand(const Command& command) const
-{
-    DockerExec exec(name());
-    exec.interactive().workdir(WORKDIR).passEnv(TOKEN_VARIABLE).run(command);
-    return exec;
 }

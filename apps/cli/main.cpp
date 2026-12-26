@@ -12,8 +12,12 @@ static int usage()
              "\n"
              "  list                  agents in the workspace\n"
              "  tasks                 every task, highest priority first\n"
-             "  up <agent>            start the agent's container\n"
-             "  run <agent> <text>    send one turn to the agent\n"
+             "  status [agent]        who is running, working, and how much is queued\n"
+             "  up <agent>            start the agent in the background\n"
+             "  down [agent]          stop the agent, or every agent\n"
+             "  send <agent> <text>   queue a message and return\n"
+             "  run <agent> <text>    queue a message and watch its turn\n"
+             "  logs [-f] <agent>     what the agent did, -f to keep watching\n"
              "\n"
              "GUILD_HOME selects the workspace, GUILD_IMAGE the container image.\n";
     return 2;
@@ -40,6 +44,63 @@ static int listTasks(const Guild& guild)
         out << taskStatusName(task.status()).leftJustified(13)
             << taskPriorityName(task.priority()).leftJustified(8) << task.name().leftJustified(24)
             << assignee.leftJustified(12) << task.description() << '\n';
+    }
+    return 0;
+}
+
+static QString stateName(AgentState state)
+{
+    switch (state)
+    {
+        case AgentState::Unknown:
+            return QStringLiteral("unknown");
+        case AgentState::Stopped:
+            return QStringLiteral("stopped");
+        case AgentState::Idle:
+            return QStringLiteral("idle");
+        case AgentState::Working:
+            return QStringLiteral("working");
+    }
+    return QString();
+}
+
+static int unknownAgent(const QString& agent)
+{
+    QTextStream(stderr) << "guild: unknown agent: " << agent << '\n';
+    return 1;
+}
+
+static int showStatus(const Guild& guild, const QStringList& agents)
+{
+    QTextStream out(stdout);
+    for (const QString& agent : agents)
+    {
+        if (!guild.agents().contains(agent))
+        {
+            return unknownAgent(agent);
+        }
+        const AgentStatus status = guild.status(agent);
+        out << status.name.leftJustified(12) << stateName(status.state).leftJustified(9)
+            << status.queued << " queued\n";
+    }
+    return 0;
+}
+
+static int sendMessage(const Guild& guild, const QString& agent, const QString& text)
+{
+    QTextStream error(stderr);
+    if (!guild.agents().contains(agent))
+    {
+        return unknownAgent(agent);
+    }
+    if (!guild.send(agent, text))
+    {
+        error << "guild: cannot write to the mailbox of " << agent << '\n';
+        return 1;
+    }
+    if (guild.status(agent).state == AgentState::Stopped)
+    {
+        error << agent << " is stopped; the message waits for: guild up " << agent << '\n';
     }
     return 0;
 }
@@ -94,6 +155,48 @@ int main(int argc, char* argv[])
         }
         printer.ignoreInvalidLines();
         guild.up(arguments.first());
+        return drive(printer);
+    }
+
+    if (command == QStringLiteral("status"))
+    {
+        if (arguments.size() > 1)
+        {
+            return usage();
+        }
+        return showStatus(guild, arguments.isEmpty() ? guild.agents() : arguments);
+    }
+
+    if (command == QStringLiteral("down"))
+    {
+        if (arguments.size() > 1)
+        {
+            return usage();
+        }
+        printer.ignoreInvalidLines();
+        guild.down(arguments.isEmpty() ? guild.agents() : arguments);
+        return drive(printer);
+    }
+
+    if (command == QStringLiteral("send"))
+    {
+        if (arguments.size() < 2)
+        {
+            return usage();
+        }
+        const QString agent = arguments.takeFirst();
+        return sendMessage(guild, agent, arguments.join(QLatin1Char(' ')));
+    }
+
+    if (command == QStringLiteral("logs"))
+    {
+        const bool follow = arguments.removeAll(QStringLiteral("-f")) > 0;
+        if (arguments.size() != 1)
+        {
+            return usage();
+        }
+        printer.replay();
+        guild.logs(arguments.first(), follow);
         return drive(printer);
     }
 

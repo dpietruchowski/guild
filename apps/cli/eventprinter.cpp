@@ -1,6 +1,7 @@
 #include "eventprinter.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -47,6 +48,8 @@ void EventPrinter::attach(Guild& guild)
 
 void EventPrinter::ignoreInvalidLines() { m_ignoreInvalidLines = true; }
 
+void EventPrinter::replay() { m_replay = true; }
+
 bool EventPrinter::isDone() const { return m_done; }
 
 int EventPrinter::exitCode() const { return m_exitCode; }
@@ -68,6 +71,30 @@ void EventPrinter::printMessage(const QJsonObject& message)
     else if (type == QStringLiteral("result"))
     {
         printResult(message);
+    }
+    else if (type == QStringLiteral("guild"))
+    {
+        printGuildEvent(message);
+    }
+}
+
+void EventPrinter::printGuildEvent(const QJsonObject& message)
+{
+    const QString event = message.value(QStringLiteral("event")).toString();
+    if (event == QStringLiteral("started") && m_replay)
+    {
+        const QDateTime time = QDateTime::fromString(
+            message.value(QStringLiteral("time")).toString(), Qt::ISODateWithMs);
+        m_out << "\n[" << time.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
+              << "] > " << message.value(QStringLiteral("text")).toString() << '\n'
+              << Qt::flush;
+    }
+    else if (event == QStringLiteral("finished")
+             && message.value(QStringLiteral("exitCode")).toInt() != 0)
+    {
+        const QString reason = message.value(QStringLiteral("error")).toString();
+        m_error << "guild: turn failed" << (reason.isEmpty() ? QString() : ": " + reason) << '\n'
+                << Qt::flush;
     }
 }
 
@@ -158,7 +185,7 @@ void EventPrinter::printResult(const QJsonObject& message)
             << qRound(read) << " read, out " << qRound(output) << '\n'
             << Qt::flush;
 
-    if (message.value(QStringLiteral("is_error")).toBool())
+    if (!m_replay && message.value(QStringLiteral("is_error")).toBool())
     {
         m_exitCode = 1;
     }

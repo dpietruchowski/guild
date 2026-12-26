@@ -74,3 +74,4 @@ tmp/
 
 # agent runtime state: sessions, credentials, caches
 guild/agents/*/home/
+guild/agents/*/mailbox/

@@ -128,6 +128,33 @@ TEST_F(CommandRunnerTest, Cancel_FailsWithoutLookingLikeACrash)
     EXPECT_FALSE(runner.isRunning());
 }
 
+TEST_F(CommandRunnerTest, Destroyed_WhileRunning_StaysSilent)
+{
+    auto doomed = std::make_unique<CommandRunner>();
+    QSignalSpy started(doomed.get(), &CommandRunner::started);
+    int endings = 0;
+    QObject::connect(doomed.get(), &CommandRunner::finished, [&endings]() { ++endings; });
+    QObject::connect(doomed.get(), &CommandRunner::failed, [&endings]() { ++endings; });
+    doomed->start(ShellCommand("sleep", { "30" }));
+    ASSERT_TRUE(started.wait());
+
+    doomed.reset();
+
+    EXPECT_EQ(endings, 0);
+}
+
+TEST_F(CommandRunnerTest, UnreadInput_IsNotAFailure)
+{
+    QSignalSpy failed(&runner, &CommandRunner::failed);
+    QSignalSpy finished(&runner, &CommandRunner::finished);
+
+    runner.start(ShellCommand("sh", { "-c", "exec <&-; sleep 0.3" }));
+    runner.writeInput(QString(1024 * 1024, QLatin1Char('a')));
+
+    ASSERT_TRUE(finished.wait());
+    EXPECT_EQ(failed.count(), 0);
+}
+
 TEST_F(CommandRunnerTest, Environment_ReachesTheProcess)
 {
     QSignalSpy messages(&runner, &CommandRunner::messageReceived);

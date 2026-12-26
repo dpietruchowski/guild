@@ -17,6 +17,7 @@ public:
     QString memoryPath() const;
     QString transcriptPath() const;
     QString homePath() const;
+    QString mailboxPath() const;
     QString sessionId() const;
 
 private:

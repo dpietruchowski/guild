@@ -34,7 +34,10 @@ source of truth.
         0001.jsonl
         HEAD                    live segment number + compaction summary
       mailbox/
-        inbox.jsonl             envelopes from other agents, later
+        inbox/                  queued messages, one file each
+        working/                the message of the current turn
+        log.jsonl               everything the agent did, append-only
+        session                 id of the current session, once /clear changes it
 ```
 
 The directory *is* the agent's identity, and it is an ordinary Claude Code
@@ -111,19 +114,20 @@ that dies with the turn that spawned it. A Guild agent outlives the invocation
 and owns a transcript and a mailbox. Borrowing the file format does not mean
 borrowing the lifetime.
 
-## What a turn costs to arrange
+## What a session costs to arrange
 
 Three things the binary insists on, all found by running it rather than by
 reading the help:
 
 - `--session-id` **creates**, it does not return. A second turn with the same id
-  fails with `Session ID <uuid> is already in use`, so the first turn names the
-  session and every later one passes `--resume`. Guild tells the two apart by
+  fails with `Session ID <uuid> is already in use`, so the first process names
+  the session and every later one passes `--resume`. Guild tells the two apart by
   the transcript the CLI leaves at
   `<agent home>/.claude/projects/-work/<id>.jsonl` — `/work` with its slashes
   turned into dashes.
-- The id needs no storage. It is a v5 UUID over the agent name, so it is
-  derivable and stable.
+- The first id needs no storage. It is a v5 UUID over the agent name, so it is
+  derivable and stable. `/clear` moves the process to a new id, which only then
+  is saved in `mailbox/session`.
 - **An untrusted workspace silences the agent's own settings.** Without
   `projects["/work"].hasTrustDialogAccepted` in the agent's `.claude.json`, the
   CLI prints `Ignoring 6 permissions.allow entries` and carries on with its
@@ -152,7 +156,7 @@ what the CLI adds, arrange for there to be nothing to add:
 - mount only the agent's directory and whatever project it works on
 
 The whole flag matrix then becomes unnecessary; `--output-format stream-json` is
-the only one left that matters.
+the only one left that matters, together with its `--input-format` twin.
 
 Three things to know going in:
 
@@ -164,16 +168,59 @@ Three things to know going in:
    secret stays out of argv and out of Guild's code. The cost is that the
    variable is exported in the host shell, where it also takes precedence over
    the keychain and silently changes how every other `claude` authenticates.
-   `docker exec` must name it too — the container can be older than the login.
+   Docker stores the value in the container, so `docker inspect` shows it, and a
+   new token needs `down` and `up`.
 2. **The network stays open** to the Anthropic API, so this is not network
    isolation.
 3. **Container startup costs.** Invoking the binary once per turn adds that cost
-   every turn. One long-lived container per agent with `docker exec` per turn
-   avoids it — and fits the model anyway, since the agent already owns a
-   directory and a lifetime.
+   every turn. One long-lived container per agent avoids it — and fits the model
+   anyway, since the agent already owns a directory and a lifetime.
 
 Point 3 argues for the container rather than against it: it becomes the natural
 boundary of an agent.
+
+## The agent lives without the CLI
+
+The container runs `guild-worker`, which takes messages from the mailbox and
+writes them to one long-lived `claude` process, started at the first message. A
+turn belongs to the agent, not to the terminal that asked for it: `send` queues a
+message and returns, `run` queues one and watches its turn, and Ctrl-C ends only
+the watching.
+
+- **The mailbox is files.** A message is written under a name starting with a dot
+  and then renamed, so the worker never sees half of one. Names start with a UTC
+  timestamp, which makes alphabetical order the queue order.
+- **One turn at a time.** A message written mid-turn is absorbed into the
+  running turn and gets no result of its own. So the worker holds the next one
+  back until a `result` carries the uuid of the message it sent. Other results,
+  such as those after background work, are only logged.
+- **A dead process is replaced.** If `claude` dies, the turn fails with its error
+  and the next message starts a new process with `--resume`.
+- **The log is the only channel back.** `log.jsonl` holds the lines `claude`
+  prints, between `started` and `finished` events of type `guild`. `run` and
+  `logs` read that file and nothing else.
+- **An interrupted turn is reported, not repeated.** It may already have changed
+  files or sent something. The messages queued behind it stay queued.
+- **`down` stops, `up` recreates.** Everything worth keeping is mounted from the
+  host, so a stopped container is replaced, which also picks up a new image and
+  token. The restart policy is `unless-stopped`: an agent returns after a crash or
+  a reboot, but not after `down`.
+
+### Why one process and not one per turn
+
+Both were measured on Claude Code 2.1.358. The prompt cache does not decide it: a
+plain turn reads and writes the same number of tokens either way.
+
+- **Background work.** With `--print` and a single prompt, the process waits for
+  background commands to end, which blocks the queue. A live process stays
+  available and still reports when they finish.
+- **`CLAUDE.md` changes at a clear point.** A live process keeps the version it
+  started with until `/compact`, `/clear` or a restart. A process per turn picks
+  an edit up at once, which appends the whole file to the conversation each time.
+- **Speed.** A short reply takes about 1.4 s instead of 2.1 s.
+
+The price is about 160 MB of memory per idle agent, and a worker that has to
+follow a protocol instead of an exit code.
 
 ## Nothing left to configure
 

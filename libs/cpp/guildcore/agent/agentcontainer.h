@@ -1,7 +1,7 @@
 #pragma once
 #include <QString>
 
-#include "claudecpp/command/dockerexec.h"
+#include "claudecpp/command/command.h"
 #include "claudecpp/command/dockerrun.h"
 #include "guildcore/workspace/agentdirectory.h"
 #include "guildcore/workspace/workspace.h"
@@ -12,6 +12,8 @@ public:
     AgentContainer(const Workspace& workspace, const AgentDirectory& agent, const QString& image);
 
     static QString imageFromEnvironment();
+    static bool hasTokenInEnvironment();
+    static QString tokenVariable();
 
     QString name() const;
     QString workdir() const;
@@ -21,12 +23,9 @@ public:
     bool hasSharedPrompts() const;
     bool hasTasks() const;
 
-    QString sessionFile() const;
-    bool hasSession() const;
     QString configFile() const;
 
-    DockerRun createCommand() const;
-    DockerExec execCommand(const Command& command) const;
+    DockerRun createCommand(const Command& claude) const;
 
 private:
     Workspace m_workspace;

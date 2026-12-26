@@ -4,14 +4,14 @@
 
 #include "command.h"
 
-class DockerStart : public Command
+class DockerStop : public Command
 {
 public:
-    explicit DockerStart(const QString& container);
+    explicit DockerStop(const QStringList& containers);
 
     QString program() const override;
     QStringList arguments() const override;
 
 private:
-    QString m_container;
+    QStringList m_containers;
 };

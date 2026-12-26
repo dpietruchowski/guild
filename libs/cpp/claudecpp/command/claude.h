@@ -12,6 +12,12 @@ enum class OutputFormat
     StreamJson
 };
 
+enum class InputFormat
+{
+    Text,
+    StreamJson
+};
+
 enum class PermissionMode
 {
     AcceptEdits,
@@ -29,6 +35,7 @@ public:
     Claude& verbose();
     Claude& model(const QString& name);
     Claude& outputFormat(OutputFormat format);
+    Claude& inputFormat(InputFormat format);
     Claude& systemPrompt(const QString& prompt);
     Claude& appendSystemPrompt(const QString& prompt);
     Claude& settingSources(const QStringList& sources);
@@ -61,6 +68,7 @@ private:
     std::optional<QString> m_resume;
     std::optional<QString> m_model;
     std::optional<OutputFormat> m_outputFormat;
+    std::optional<InputFormat> m_inputFormat;
     std::optional<QString> m_systemPrompt;
     std::optional<QString> m_appendSystemPrompt;
     std::optional<QStringList> m_settingSources;

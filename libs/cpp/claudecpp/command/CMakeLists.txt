@@ -6,7 +6,7 @@ set(COMMAND_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/dockerrun.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dockerexec.h
     ${CMAKE_CURRENT_SOURCE_DIR}/dockerexec.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dockerstart.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/dockerstart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dockerstop.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/dockerstop.cpp
     PARENT_SCOPE
 )

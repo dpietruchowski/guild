@@ -1,5 +1,7 @@
 #include "commandrunner.h"
 
+static constexpr int STANDARD_ERROR_LIMIT = 64 * 1024;
+
 CommandRunner::CommandRunner(QObject* parent)
     : QObject(parent)
     , m_environment(QProcessEnvironment::systemEnvironment())
@@ -11,6 +13,8 @@ CommandRunner::CommandRunner(QObject* parent)
     connect(&m_process, &QProcess::finished, this, &CommandRunner::handleFinished);
     connect(&m_process, &QProcess::errorOccurred, this, &CommandRunner::handleError);
 }
+
+CommandRunner::~CommandRunner() { m_process.disconnect(this); }
 
 void CommandRunner::setWorkingDirectory(const QString& path)
 {
@@ -41,6 +45,8 @@ void CommandRunner::cancel()
     m_process.terminate();
 }
 
+void CommandRunner::kill() { m_process.kill(); }
+
 bool CommandRunner::isRunning() const { return m_process.state() != QProcess::NotRunning; }
 
 QString CommandRunner::standardError() const { return m_standardError; }
@@ -53,6 +59,7 @@ void CommandRunner::readStandardOutput()
 void CommandRunner::readStandardError()
 {
     m_standardError += QString::fromUtf8(m_process.readAllStandardError());
+    m_standardError = m_standardError.right(STANDARD_ERROR_LIMIT);
 }
 
 void CommandRunner::handleFinished(int exitCode, QProcess::ExitStatus status)
@@ -77,7 +84,7 @@ void CommandRunner::handleFinished(int exitCode, QProcess::ExitStatus status)
 
 void CommandRunner::handleError(QProcess::ProcessError error)
 {
-    if (error == QProcess::Crashed)
+    if (error != QProcess::FailedToStart)
     {
         return;
     }

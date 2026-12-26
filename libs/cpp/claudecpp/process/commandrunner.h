@@ -14,6 +14,7 @@ class CommandRunner : public QObject
 
 public:
     explicit CommandRunner(QObject* parent = nullptr);
+    ~CommandRunner() override;
 
     void setWorkingDirectory(const QString& path);
     void setEnvironmentVariable(const QString& key, const QString& value);
@@ -22,6 +23,7 @@ public:
     void writeInput(const QString& text);
     void closeInput();
     void cancel();
+    void kill();
 
     bool isRunning() const;
     QString standardError() const;

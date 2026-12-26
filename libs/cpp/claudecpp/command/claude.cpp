@@ -14,6 +14,18 @@ static QString outputFormatName(OutputFormat format)
     return QString();
 }
 
+static QString inputFormatName(InputFormat format)
+{
+    switch (format)
+    {
+        case InputFormat::Text:
+            return QStringLiteral("text");
+        case InputFormat::StreamJson:
+            return QStringLiteral("stream-json");
+    }
+    return QString();
+}
+
 static QString permissionModeName(PermissionMode mode)
 {
     switch (mode)
@@ -55,6 +67,12 @@ Claude& Claude::model(const QString& name)
 Claude& Claude::outputFormat(OutputFormat format)
 {
     m_outputFormat = format;
+    return *this;
+}
+
+Claude& Claude::inputFormat(InputFormat format)
+{
+    m_inputFormat = format;
     return *this;
 }
 
@@ -169,6 +187,10 @@ QStringList Claude::arguments() const
     if (m_outputFormat)
     {
         args << QStringLiteral("--output-format") << outputFormatName(*m_outputFormat);
+    }
+    if (m_inputFormat)
+    {
+        args << QStringLiteral("--input-format") << inputFormatName(*m_inputFormat);
     }
     if (m_systemPrompt)
     {

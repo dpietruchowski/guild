@@ -35,6 +35,8 @@ public:
     DockerRun& network(const QString& mode);
     DockerRun& dropCapabilities();
     DockerRun& noNewPrivileges();
+    DockerRun& init();
+    DockerRun& restart(const QString& policy);
     DockerRun& run(const Command& command);
     DockerRun& run(const QString& program, const QStringList& arguments = QStringList());
 
@@ -48,6 +50,8 @@ private:
     bool m_interactive = false;
     bool m_dropCapabilities = false;
     bool m_noNewPrivileges = false;
+    bool m_init = false;
+    std::optional<QString> m_restart;
     std::optional<QString> m_name;
     std::optional<QString> m_workdir;
     std::optional<QString> m_user;

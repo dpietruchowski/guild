@@ -99,6 +99,18 @@ DockerRun& DockerRun::noNewPrivileges()
     return *this;
 }
 
+DockerRun& DockerRun::init()
+{
+    m_init = true;
+    return *this;
+}
+
+DockerRun& DockerRun::restart(const QString& policy)
+{
+    m_restart = policy;
+    return *this;
+}
+
 DockerRun& DockerRun::run(const Command& command)
 {
     m_innerProgram = command.program();
@@ -131,6 +143,14 @@ QStringList DockerRun::arguments() const
     if (m_interactive)
     {
         args << QStringLiteral("--interactive");
+    }
+    if (m_init)
+    {
+        args << QStringLiteral("--init");
+    }
+    if (m_restart)
+    {
+        args << QStringLiteral("--restart") << *m_restart;
     }
     if (m_name)
     {

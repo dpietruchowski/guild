@@ -6,6 +6,7 @@
 #include <QSignalSpy>
 #include <gtest/gtest.h>
 
+#include "guildcore/agent/mailbox.h"
 #include "guildcore/guild.h"
 #include "qtprinters.h"
 
@@ -25,40 +26,62 @@ protected:
         writeFakeDocker();
 
         previousPath = qgetenv("PATH");
+        previousToken = qgetenv("CLAUDE_CODE_OAUTH_TOKEN");
+        hadToken = qEnvironmentVariableIsSet("CLAUDE_CODE_OAUTH_TOKEN");
         qputenv("PATH", (root + QStringLiteral("/bin:")).toUtf8() + previousPath);
+        qputenv("CLAUDE_CODE_OAUTH_TOKEN", "test-token");
     }
 
     void TearDown() override
     {
         qputenv("PATH", previousPath);
+        if (hadToken)
+        {
+            qputenv("CLAUDE_CODE_OAUTH_TOKEN", previousToken);
+        }
+        else
+        {
+            qunsetenv("CLAUDE_CODE_OAUTH_TOKEN");
+        }
         QDir(root).removeRecursively();
     }
 
     void writeFakeDocker()
     {
         const QString script = QStringLiteral("#!/bin/sh\n"
+                                              "if [ -e %1/broken ]\n"
+                                              "then\n"
+                                              "    exit 1\n"
+                                              "fi\n"
                                               "if [ \"$1\" = ps ]\n"
                                               "then\n"
-                                              "    cat %1/containers.txt 2>/dev/null\n"
+                                              "    cat %1/state.txt 2>/dev/null\n"
                                               "    exit 0\n"
                                               "fi\n"
+                                              "echo \"$1\" >> %1/calls.txt\n"
                                               ": > %1/argv.txt\n"
                                               "for arg in \"$@\"\n"
                                               "do\n"
                                               "    printf '%s\\n' \"$arg\" >> %1/argv.txt\n"
-                                              "done\n"
-                                              "cat > %1/stdin.txt\n"
-                                              "printf '{\"type\":\"assistant\",\"index\":1}\\n'\n")
+                                              "done\n")
                                    .arg(root);
 
         const QString path = root + QStringLiteral("/bin/docker");
-        QFile file(path);
-        file.open(QIODevice::WriteOnly);
-        file.write(script.toUtf8());
-        file.close();
-        file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner
-                            | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther
-                            | QFile::ExeOther);
+        write(QStringLiteral("bin/docker"), script.toUtf8());
+        QFile(path).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    }
+
+    void write(const QString& name, const QByteArray& data,
+               QIODevice::OpenMode mode = QIODevice::Truncate)
+    {
+        QFile file(root + QLatin1Char('/') + name);
+        file.open(QIODevice::WriteOnly | mode);
+        file.write(data);
+    }
+
+    void setContainerState(const QByteArray& state)
+    {
+        write(QStringLiteral("state.txt"), state + '\n');
     }
 
     QStringList recordedArguments() const
@@ -66,7 +89,7 @@ protected:
         return readFile(QStringLiteral("argv.txt")).split('\n');
     }
 
-    QString recordedInput() const { return readFile(QStringLiteral("stdin.txt")); }
+    QStringList recordedCalls() const { return readFile(QStringLiteral("calls.txt")).split('\n'); }
 
     QString readFile(const QString& name) const
     {
@@ -78,30 +101,28 @@ protected:
         return QString::fromUtf8(file.readAll()).trimmed();
     }
 
-    void makeSharedSkills() { QDir().mkpath(root + QStringLiteral("/.claude/skills")); }
-
-    void makeExistingContainer()
+    QStringList queue() const
     {
-        QFile file(root + QStringLiteral("/containers.txt"));
-        file.open(QIODevice::WriteOnly);
-        file.write("05b3329ee37d\n");
-        file.close();
+        return QDir(root + QStringLiteral("/agents/john/mailbox/inbox"))
+            .entryList(QDir::Files, QDir::Name);
     }
 
-    void makeSession()
+    void appendLog(const QByteArray& line)
     {
-        const QString directory = root + QStringLiteral("/agents/john/home/.claude/projects/-work");
-        QDir().mkpath(directory);
+        ASSERT_TRUE(Mailbox(root + QStringLiteral("/agents/john/mailbox")).prepare());
+        write(QStringLiteral("agents/john/mailbox/log.jsonl"), line + '\n', QIODevice::Append);
+    }
 
-        QFile transcript(directory + QLatin1Char('/')
-                         + Workspace(root).agent(QStringLiteral("john")).sessionId()
-                         + QStringLiteral(".jsonl"));
-        transcript.open(QIODevice::WriteOnly);
-        transcript.close();
+    void appendEvent(const QByteArray& event, const QString& message, int exitCode = 0)
+    {
+        appendLog("{\"type\":\"guild\",\"event\":\"" + event + "\",\"message\":\""
+                  + message.toUtf8() + "\",\"exitCode\":" + QByteArray::number(exitCode) + "}");
     }
 
     QString root;
     QByteArray previousPath;
+    QByteArray previousToken;
+    bool hadToken = false;
 };
 
 TEST_F(GuildTest, Agents_ComeFromTheWorkspace)
@@ -113,28 +134,29 @@ TEST_F(GuildTest, Agents_ComeFromTheWorkspace)
     EXPECT_EQ(guild.agents(), QStringList({ "john", "kate" }));
 }
 
-TEST_F(GuildTest, Run_ExecsClaudeInTheAgentsContainer)
+TEST_F(GuildTest, Up_StartsTheWorkerDetached)
 {
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+    guild.up(QStringLiteral("john"));
 
     ASSERT_TRUE(finished.wait());
     const QStringList arguments = recordedArguments();
-    EXPECT_EQ(arguments.first(), QStringLiteral("exec"));
+    EXPECT_EQ(arguments.first(), QStringLiteral("run"));
+    EXPECT_TRUE(arguments.contains(QStringLiteral("--detach")));
     EXPECT_TRUE(arguments.contains(QStringLiteral("guild-john")));
-    EXPECT_TRUE(arguments.contains(QStringLiteral("claude")));
-    EXPECT_TRUE(arguments.contains(QStringLiteral("--output-format")));
+    EXPECT_TRUE(arguments.contains(QStringLiteral("guild-worker")));
     EXPECT_TRUE(arguments.contains(QStringLiteral("stream-json")));
+    EXPECT_TRUE(arguments.contains(root + "/agents/john:/work"));
 }
 
-TEST_F(GuildTest, Run_AllowsEverythingTheDenyListDoesNotForbid)
+TEST_F(GuildTest, Up_AllowsEverythingTheDenyListDoesNotForbid)
 {
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+    guild.up(QStringLiteral("john"));
 
     ASSERT_TRUE(finished.wait());
     const QStringList arguments = recordedArguments();
@@ -146,41 +168,27 @@ TEST_F(GuildTest, Run_AllowsEverythingTheDenyListDoesNotForbid)
     const int directory = arguments.indexOf(QStringLiteral("--add-dir"));
     ASSERT_NE(directory, -1);
     EXPECT_EQ(arguments.at(directory + 1), QStringLiteral("/"));
+    EXPECT_FALSE(arguments.contains(QStringLiteral("/guild")));
 }
 
-TEST_F(GuildTest, Run_KeepsTheSessionOfThatAgent)
+TEST_F(GuildTest, Up_WithASharedPool_NamesItWithAddDir)
 {
-    Guild guild((Workspace(root)));
-    QSignalSpy finished(&guild, &Guild::finished);
-
-    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
-
-    ASSERT_TRUE(finished.wait());
-    const QStringList arguments = recordedArguments();
-    const int flag = arguments.indexOf(QStringLiteral("--session-id"));
-    ASSERT_NE(flag, -1);
-    EXPECT_EQ(arguments.at(flag + 1), Workspace(root).agent(QStringLiteral("john")).sessionId());
-    EXPECT_FALSE(arguments.contains(QStringLiteral("--no-session-persistence")));
-}
-
-TEST_F(GuildTest, Run_ResumesInsteadOfNamingASessionThatAlreadyExists)
-{
-    makeSession();
+    QDir().mkpath(root + QStringLiteral("/.claude/skills"));
 
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+    guild.up(QStringLiteral("john"));
 
     ASSERT_TRUE(finished.wait());
     const QStringList arguments = recordedArguments();
-    const int flag = arguments.indexOf(QStringLiteral("--resume"));
+    const int flag = arguments.indexOf(QStringLiteral("--add-dir"));
     ASSERT_NE(flag, -1);
-    EXPECT_EQ(arguments.at(flag + 1), Workspace(root).agent(QStringLiteral("john")).sessionId());
-    EXPECT_FALSE(arguments.contains(QStringLiteral("--session-id")));
+    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/"));
+    EXPECT_EQ(arguments.at(flag + 2), QStringLiteral("/guild"));
 }
 
-TEST_F(GuildTest, Up_CreatesTheHomeDirectoryBeforeDockerCan)
+TEST_F(GuildTest, Up_CreatesTheMountedDirectoriesBeforeDockerCan)
 {
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
@@ -189,6 +197,7 @@ TEST_F(GuildTest, Up_CreatesTheHomeDirectoryBeforeDockerCan)
 
     ASSERT_TRUE(finished.wait());
     EXPECT_TRUE(QFileInfo(root + QStringLiteral("/agents/john/home")).isDir());
+    EXPECT_TRUE(QFileInfo(root + QStringLiteral("/agents/john/mailbox/inbox")).isDir());
     EXPECT_TRUE(recordedArguments().contains(root + "/agents/john/home:/home/agent"));
 }
 
@@ -214,90 +223,196 @@ TEST_F(GuildTest, Up_TrustsTheWorkdirSoTheAgentsSettingsApply)
                     .toBool());
 }
 
-TEST_F(GuildTest, Run_SendsThePromptOnStdin)
+TEST_F(GuildTest, Up_ReplacesAStoppedContainer)
+{
+    setContainerState("exited");
+
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_TRUE(finished.wait());
+    EXPECT_EQ(recordedCalls(), QStringList({ "rm", "run" }));
+}
+
+TEST_F(GuildTest, Up_LeavesARunningContainerAlone)
+{
+    setContainerState("running");
+    qputenv("CLAUDE_CODE_OAUTH_TOKEN", "");
+
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_EQ(finished.count(), 1);
+    EXPECT_EQ(finished.at(0).at(0).toInt(), 0);
+    EXPECT_FALSE(QFile::exists(root + QStringLiteral("/calls.txt")));
+}
+
+TEST_F(GuildTest, Up_WithAnEmptyToken_SaysSo)
+{
+    qputenv("CLAUDE_CODE_OAUTH_TOKEN", "");
+
+    Guild guild((Workspace(root)));
+    QSignalSpy failed(&guild, &Guild::failed);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_EQ(failed.count(), 1);
+    EXPECT_TRUE(failed.at(0).at(0).toString().startsWith("CLAUDE_CODE_OAUTH_TOKEN is not set"));
+    EXPECT_FALSE(QFile::exists(root + QStringLiteral("/calls.txt")));
+}
+
+TEST_F(GuildTest, Up_WhenDockerDoesNotAnswer_StartsNothing)
+{
+    write(QStringLiteral("broken"), QByteArray());
+
+    Guild guild((Workspace(root)));
+    QSignalSpy failed(&guild, &Guild::failed);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_EQ(failed.count(), 1);
+    EXPECT_EQ(failed.at(0).at(0).toString(), QStringLiteral("docker does not answer"));
+}
+
+TEST_F(GuildTest, Down_StopsEveryNamedAgent)
+{
+    QDir().mkpath(root + QStringLiteral("/agents/kate"));
+    setContainerState("running");
+
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.down({ QStringLiteral("john"), QStringLiteral("kate") });
+
+    ASSERT_TRUE(finished.wait());
+    EXPECT_EQ(recordedArguments(), QStringList({ "stop", "guild-john", "guild-kate" }));
+}
+
+TEST_F(GuildTest, Down_WithoutAContainer_HasNothingToDo)
 {
     Guild guild((Workspace(root)));
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.run(QStringLiteral("john"), QStringLiteral("write a haiku about ninja"));
+    guild.down({ QStringLiteral("john") });
 
-    ASSERT_TRUE(finished.wait());
-    EXPECT_EQ(recordedInput(), QStringLiteral("write a haiku about ninja"));
-    EXPECT_FALSE(recordedArguments().contains(QStringLiteral("write a haiku about ninja")));
+    EXPECT_EQ(finished.count(), 1);
+    EXPECT_FALSE(QFile::exists(root + QStringLiteral("/calls.txt")));
 }
 
-TEST_F(GuildTest, Run_ForwardsTheParsedEvents)
+TEST_F(GuildTest, Send_QueuesWithoutTouchingDocker)
 {
+    const Guild guild((Workspace(root)));
+
+    EXPECT_TRUE(guild.send(QStringLiteral("john"), QStringLiteral("hello")));
+
+    ASSERT_EQ(queue().size(), 1);
+    EXPECT_EQ(readFile(QStringLiteral("agents/john/mailbox/inbox/") + queue().first()),
+              QStringLiteral("hello"));
+    EXPECT_FALSE(QFile::exists(root + QStringLiteral("/calls.txt")));
+}
+
+TEST_F(GuildTest, Status_TellsWorkingFromIdleFromStopped)
+{
+    const Guild guild((Workspace(root)));
+    ASSERT_TRUE(guild.send(QStringLiteral("john"), QStringLiteral("hello")));
+
+    EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Stopped);
+    EXPECT_EQ(guild.status(QStringLiteral("john")).queued, 1);
+
+    setContainerState("running");
+    EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Idle);
+
+    write(QStringLiteral("agents/john/mailbox/working/1"), "hello");
+    EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Working);
+
+    write(QStringLiteral("broken"), QByteArray());
+    EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Unknown);
+}
+
+TEST_F(GuildTest, Run_ShowsItsOwnTurnOnly)
+{
+    setContainerState("running");
+    appendLog(R"({"type":"assistant","index":1})");
+
     Guild guild((Workspace(root)));
     QSignalSpy messages(&guild, &Guild::messageReceived);
     QSignalSpy finished(&guild, &Guild::finished);
 
     guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+    ASSERT_EQ(queue().size(), 1);
+    const QString message = queue().first();
+
+    appendLog(R"({"type":"assistant","index":2})");
+    appendEvent("finished", QStringLiteral("someone-else"));
+    appendEvent("started", message);
+    appendLog(R"({"type":"assistant","index":3})");
+    appendEvent("finished", message, 3);
+    appendLog(R"({"type":"assistant","index":4})");
 
     ASSERT_TRUE(finished.wait());
-    ASSERT_EQ(messages.count(), 1);
-    EXPECT_EQ(messages.at(0).at(0).toJsonObject().value("type").toString(),
-              QStringLiteral("assistant"));
+    EXPECT_EQ(finished.at(0).at(0).toInt(), 3);
+    ASSERT_EQ(messages.count(), 3);
+    EXPECT_EQ(messages.at(1).at(0).toJsonObject().value("index").toInt(), 3);
+    EXPECT_FALSE(guild.isBusy());
 }
 
-TEST_F(GuildTest, Run_WithASharedPool_NamesItWithAddDir)
+TEST_F(GuildTest, Run_WhenTheAgentIsStopped_QueuesNothing)
 {
-    makeSharedSkills();
-
     Guild guild((Workspace(root)));
-    QSignalSpy finished(&guild, &Guild::finished);
+    QSignalSpy failed(&guild, &Guild::failed);
 
     guild.run(QStringLiteral("john"), QStringLiteral("hello"));
 
-    ASSERT_TRUE(finished.wait());
-    const QStringList arguments = recordedArguments();
-    const int flag = arguments.indexOf(QStringLiteral("--add-dir"));
-    ASSERT_NE(flag, -1);
-    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/"));
-    EXPECT_EQ(arguments.at(flag + 2), QStringLiteral("/guild"));
+    ASSERT_EQ(failed.count(), 1);
+    EXPECT_EQ(failed.at(0).at(0).toString(), QStringLiteral("john is not running"));
+    EXPECT_TRUE(queue().isEmpty());
 }
 
-TEST_F(GuildTest, Run_WithoutASharedPool_StillNamesTheRoot)
+TEST_F(GuildTest, Run_WhenTheAgentDiesMidTurn_StopsWaiting)
 {
+    setContainerState("running");
     Guild guild((Workspace(root)));
-    QSignalSpy finished(&guild, &Guild::finished);
+    QSignalSpy failed(&guild, &Guild::failed);
 
     guild.run(QStringLiteral("john"), QStringLiteral("hello"));
+    setContainerState("exited");
 
-    ASSERT_TRUE(finished.wait());
-    const QStringList arguments = recordedArguments();
-    const int flag = arguments.indexOf(QStringLiteral("--add-dir"));
-    ASSERT_NE(flag, -1);
-    EXPECT_EQ(arguments.at(flag + 1), QStringLiteral("/"));
-    EXPECT_NE(arguments.at(flag + 2), QStringLiteral("/guild"));
+    ASSERT_TRUE(failed.wait());
+    EXPECT_EQ(failed.at(0).at(0).toString(),
+              QStringLiteral("john stopped before finishing the turn"));
+    EXPECT_FALSE(guild.isBusy());
 }
 
-TEST_F(GuildTest, Up_CreatesTheDetachedContainer)
+TEST_F(GuildTest, Logs_ReplaysEverythingAndEnds)
 {
+    appendLog(R"({"type":"assistant","index":1})");
+    appendLog(R"({"type":"assistant","index":2})");
+
     Guild guild((Workspace(root)));
+    QSignalSpy messages(&guild, &Guild::messageReceived);
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.up(QStringLiteral("john"));
+    guild.logs(QStringLiteral("john"), false);
 
-    ASSERT_TRUE(finished.wait());
-    const QStringList arguments = recordedArguments();
-    EXPECT_EQ(arguments.first(), QStringLiteral("run"));
-    EXPECT_TRUE(arguments.contains(QStringLiteral("--detach")));
-    EXPECT_TRUE(arguments.contains(QStringLiteral("guild-john")));
-    EXPECT_TRUE(arguments.contains(root + "/agents/john:/work"));
+    EXPECT_EQ(messages.count(), 2);
+    EXPECT_EQ(finished.count(), 1);
 }
 
-TEST_F(GuildTest, Up_StartsTheContainerAgainInsteadOfCreatingADuplicate)
+TEST_F(GuildTest, Logs_Following_SeesWhatComesLater)
 {
-    makeExistingContainer();
-
     Guild guild((Workspace(root)));
+    QSignalSpy messages(&guild, &Guild::messageReceived);
     QSignalSpy finished(&guild, &Guild::finished);
 
-    guild.up(QStringLiteral("john"));
+    guild.logs(QStringLiteral("john"), true);
+    appendLog(R"({"type":"assistant","index":1})");
 
-    ASSERT_TRUE(finished.wait());
-    EXPECT_EQ(recordedArguments(), QStringList({ "start", "guild-john" }));
+    ASSERT_TRUE(messages.wait());
+    EXPECT_EQ(finished.count(), 0);
 }
 
 TEST_F(GuildTest, UnknownAgent_FailsWithoutRunningAnything)
@@ -320,19 +435,19 @@ TEST_F(GuildTest, AgentNameThatEscapes_IsUnknown)
     guild.run(QStringLiteral("../../john"), QStringLiteral("hello"));
 
     ASSERT_EQ(failed.count(), 1);
-    EXPECT_FALSE(QFile::exists(root + QStringLiteral("/argv.txt")));
+    EXPECT_FALSE(guild.send(QStringLiteral("../../john"), QStringLiteral("hello")));
 }
 
 TEST_F(GuildTest, SecondRunWhileTheFirstIsAlive_IsRefused)
 {
+    setContainerState("running");
     Guild guild((Workspace(root)));
     QSignalSpy failed(&guild, &Guild::failed);
-    QSignalSpy finished(&guild, &Guild::finished);
 
     guild.run(QStringLiteral("john"), QStringLiteral("hello"));
     guild.run(QStringLiteral("john"), QStringLiteral("hello again"));
 
     ASSERT_EQ(failed.count(), 1);
     EXPECT_EQ(failed.at(0).at(0).toString(), QStringLiteral("already running"));
-    EXPECT_TRUE(finished.wait());
+    EXPECT_EQ(queue().size(), 1);
 }

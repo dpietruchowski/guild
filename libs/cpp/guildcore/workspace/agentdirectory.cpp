@@ -41,6 +41,8 @@ QString AgentDirectory::transcriptPath() const { return child(QStringLiteral("tr
 
 QString AgentDirectory::homePath() const { return child(QStringLiteral("home")); }
 
+QString AgentDirectory::mailboxPath() const { return child(QStringLiteral("mailbox")); }
+
 QString AgentDirectory::sessionId() const
 {
     if (m_name.isEmpty())
