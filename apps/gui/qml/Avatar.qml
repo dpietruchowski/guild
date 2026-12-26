@@ -15,7 +15,7 @@ Rectangle {
 
     Text {
         anchors.centerIn: parent
-        text: Theme.displayName(root.name).charAt(0).toUpperCase()
+        text: root.name.charAt(0).toUpperCase()
         color: "#ffffff"
         font.pixelSize: root.width * 0.48
         font.weight: Font.DemiBold

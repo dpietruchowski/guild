@@ -10,7 +10,10 @@
         <file>ConversationView.qml</file>
         <file>FlatButton.qml</file>
         <file>Main.qml</file>
+        <file>MailRow.qml</file>
         <file>MessageRow.qml</file>
+        <file>RichBody.qml</file>
+        <file>StepsRow.qml</file>
         <file>Sidebar.qml</file>
     </qresource>
 </RCC>

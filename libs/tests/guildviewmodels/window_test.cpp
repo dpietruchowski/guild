@@ -157,6 +157,26 @@ TEST_F(WindowTest, PowerButton_StartsAndStopsTheAgent)
     ASSERT_TRUE(reachesState(QStringLiteral("stopped")));
 }
 
+TEST_F(WindowTest, Mail_UnfoldsAndLeadsToTheOtherAgent)
+{
+    appendLog(R"({"type":"guild","event":"started","message":"1","from":"kate",)"
+              R"("text":"[from: kate]\n\nfirst line\n\nsecond line"})");
+    open();
+
+    ASSERT_TRUE(
+        QTest::qWaitFor([this]() { return item(QStringLiteral("mailPreview")) != nullptr; }));
+    EXPECT_EQ(textOf(QStringLiteral("mailPreview")), QStringLiteral("first line second line"));
+    EXPECT_EQ(item(QStringLiteral("bubble")), nullptr);
+    EXPECT_EQ(item(QStringLiteral("mailText")), nullptr);
+
+    click(QStringLiteral("mailPreview"));
+    ASSERT_NE(item(QStringLiteral("mailText")), nullptr);
+    EXPECT_TRUE(textOf(QStringLiteral("mailText")).contains(QStringLiteral("second line")));
+
+    click(QStringLiteral("mailPeer"));
+    EXPECT_EQ(textOf(QStringLiteral("headerName")), QStringLiteral("kate"));
+}
+
 TEST_F(WindowTest, LongConversation_FollowsTheEndUntilScrolledAway)
 {
     const QByteArray reply

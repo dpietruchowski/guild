@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import "."
 
 Item {
@@ -7,6 +6,7 @@ Item {
 
     required property string kind
     required property string author
+    required property string peer
     required property string body
     required property string richText
     required property date time
@@ -16,8 +16,10 @@ Item {
     required property bool startsDay
 
     property bool agentStopped: false
-    property bool expanded: false
-    readonly property bool hasTime: !isNaN(time.getTime())
+    readonly property bool written: kind === "message" && author === "user"
+    readonly property string clock: isNaN(time.getTime()) ? "" : Qt.formatTime(time, "HH:mm")
+
+    signal agentRequested(string name)
 
     implicitHeight: column.implicitHeight
     height: implicitHeight
@@ -37,181 +39,134 @@ Item {
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                x: 20
-                width: parent.width - 40
+                width: parent.width
                 height: 1
                 color: Theme.line
             }
 
             Rectangle {
                 anchors.centerIn: parent
-                width: day.implicitWidth + 28
-                height: 26
-                radius: 13
+                width: day.implicitWidth + 24
+                height: 24
                 color: Theme.surface
-                border.color: Theme.line
 
                 Text {
                     id: day
                     anchors.centerIn: parent
                     text: root.startsDay ? Theme.formatDay(root.time) : ""
-                    color: Theme.text
+                    color: Theme.textMuted
                     font.pixelSize: Theme.smallSize
-                    font.weight: Font.DemiBold
                 }
             }
         }
 
-        Rectangle {
-            width: parent.width
-            height: content.height + (root.startsGroup ? 14 : 6)
-            color: hover.hovered ? Theme.hover : Theme.surface
+        Item {
+            width: 1
+            height: root.startsGroup ? 14 : 4
+        }
 
-            Avatar {
-                visible: root.startsGroup
-                x: 20
-                y: 10
-                name: root.author
+        Item {
+            visible: root.written
+            width: parent.width
+            height: visible ? bubble.height : 0
+
+            Rectangle {
+                id: bubble
+                objectName: "bubble"
+                anchors.right: parent.right
+                width: writtenText.width + 28
+                height: writtenText.implicitHeight + 18
+                radius: 14
+                color: Theme.bubble
+                opacity: root.waiting ? 0.6 : 1.0
+
+                RichBody {
+                    id: writtenText
+                    objectName: "messageText"
+                    x: 14
+                    y: 9
+                    width: Math.min(Math.ceil(implicitWidth), column.width * 0.75 - 28)
+                    text: root.written ? root.richText : ""
+                }
             }
 
             Text {
-                visible: !root.startsGroup && hover.hovered && root.hasTime
-                x: 20
-                y: 6
-                width: 36
-                horizontalAlignment: Text.AlignRight
-                text: Qt.formatTime(root.time, "HH:mm")
+                anchors.right: bubble.left
+                anchors.rightMargin: 8
+                anchors.bottom: bubble.bottom
+                anchors.bottomMargin: 9
+                text: root.clock
                 color: Theme.textMuted
                 font.pixelSize: 11
             }
+        }
 
-            Column {
-                id: content
-                x: 68
-                y: root.startsGroup ? 8 : 3
-                width: parent.width - x - 20
-                spacing: 2
+        Item {
+            visible: root.kind === "message" && !root.written
+            width: parent.width
+            height: visible ? answer.implicitHeight : 0
 
-                Row {
-                    visible: root.startsGroup
-                    spacing: 8
-
-                    Text {
-                        id: authorName
-                        text: Theme.displayName(root.author)
-                        color: Theme.text
-                        font.pixelSize: Theme.textSize
-                        font.weight: Font.Bold
-                    }
-
-                    Text {
-                        anchors.baseline: authorName.baseline
-                        text: root.hasTime ? Qt.formatTime(root.time, "HH:mm") : ""
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.smallSize
-                    }
-                }
-
-                TextEdit {
-                    objectName: "messageText"
-                    visible: root.kind === "message"
-                    width: parent.width
-                    text: root.kind === "message" ? root.richText : ""
-                    textFormat: TextEdit.RichText
-                    wrapMode: TextEdit.Wrap
-                    readOnly: true
-                    selectByMouse: true
-                    color: Theme.text
-                    opacity: root.waiting ? 0.55 : 1.0
-                    selectionColor: "#c9d5ff"
-                    selectedTextColor: Theme.text
-                    font.pixelSize: Theme.textSize
-                    onLinkActivated: link => {
-                        if (link.startsWith("https://") || link.startsWith("http://"))
-                            Qt.openUrlExternally(link)
-                    }
-
-                    HoverHandler {
-                        cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor
-                    }
-                }
-
-                Text {
-                    objectName: "waitingText"
-                    visible: root.waiting
-                    text: root.agentStopped ? "Waiting until the agent is started" : "Waiting for its turn"
-                    color: Theme.textMuted
-                    font.pixelSize: Theme.smallSize
-                    font.italic: true
-                }
-
-                Column {
-                    visible: root.kind === "steps"
-                    width: parent.width
-                    spacing: 2
-
-                    Item {
-                        width: parent.width
-                        height: summary.implicitHeight + 4
-
-                        Text {
-                            id: summary
-                            objectName: "stepsSummary"
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width
-                            text: {
-                                if (root.kind !== "steps")
-                                    return ""
-                                const count = root.steps.length
-                                const arrow = count > 1 ? (root.expanded ? "▾ " : "▸ ") : ""
-                                return arrow + (count > 1 ? count + " steps" + (root.expanded ? "" : " · " + root.steps[count - 1]) : root.steps[0])
-                            }
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: Theme.textMuted
-                            font.pixelSize: 13
-                        }
-
-                        TapHandler {
-                            enabled: root.kind === "steps" && root.steps.length > 1
-                            onTapped: root.expanded = !root.expanded
-                        }
-
-                        HoverHandler {
-                            enabled: root.kind === "steps" && root.steps.length > 1
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                    }
-
-                    Repeater {
-                        model: root.kind === "steps" && root.expanded ? root.steps : []
-
-                        Text {
-                            required property string modelData
-
-                            x: 16
-                            width: parent.width - x
-                            text: modelData
-                            textFormat: Text.PlainText
-                            wrapMode: Text.WrapAnywhere
-                            color: Theme.textMuted
-                            font.family: Theme.monospace
-                            font.pixelSize: Theme.smallSize
-                        }
-                    }
-                }
-
-                Text {
-                    objectName: "failureText"
-                    visible: root.kind === "failure"
-                    width: parent.width
-                    text: root.body.length > 0 ? "Turn failed: " + root.body : "Turn failed"
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: Theme.danger
-                    font.pixelSize: 14
-                }
+            RichBody {
+                id: answer
+                objectName: "messageText"
+                width: parent.width - 48
+                text: parent.visible ? root.richText : ""
             }
+
+            Text {
+                visible: hover.hovered
+                anchors.right: parent.right
+                y: 3
+                text: root.clock
+                color: Theme.textMuted
+                font.pixelSize: 11
+            }
+        }
+
+        Loader {
+            active: root.kind === "mail"
+            visible: active
+            width: parent.width
+            sourceComponent: MailRow {
+                peer: root.peer
+                body: root.body
+                richText: root.richText
+                outgoing: root.author !== root.peer
+                opacity: root.waiting ? 0.6 : 1.0
+                onAgentRequested: name => root.agentRequested(name)
+            }
+        }
+
+        Loader {
+            active: root.kind === "steps"
+            visible: active
+            width: parent.width
+            sourceComponent: StepsRow {
+                steps: root.steps
+            }
+        }
+
+        Text {
+            objectName: "failureText"
+            visible: root.kind === "failure"
+            width: parent.width
+            text: root.body.length > 0 ? "Turn failed: " + root.body : "Turn failed"
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.danger
+            font.pixelSize: 14
+        }
+
+        Text {
+            objectName: "waitingText"
+            visible: root.waiting
+            width: parent.width
+            topPadding: 3
+            horizontalAlignment: root.written ? Text.AlignRight : Text.AlignLeft
+            text: root.agentStopped ? "Waiting until the agent is started" : "Waiting for its turn"
+            color: Theme.textMuted
+            font.pixelSize: Theme.smallSize
+            font.italic: true
         }
     }
 }

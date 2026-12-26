@@ -11,6 +11,7 @@ QtObject {
 
     readonly property color surface: "#ffffff"
     readonly property color hover: "#f7f8fa"
+    readonly property color bubble: "#e8edff"
     readonly property color line: "#e3e6eb"
     readonly property color border: "#c4c9d2"
     readonly property color text: "#1d2129"
@@ -25,7 +26,9 @@ QtObject {
     readonly property color stopped: "#8b94a8"
 
     readonly property int textSize: 15
+    readonly property int quietSize: 13
     readonly property int smallSize: 12
+    readonly property int columnWidth: 820
     readonly property string monospace: "monospace"
 
     readonly property var agentColors: [
@@ -34,8 +37,6 @@ QtObject {
     ]
 
     function agentColor(name) {
-        if (name === "user")
-            return "#475467"
         let hash = 7
         for (let i = 0; i < name.length; ++i)
             hash = (hash * 37 + name.charCodeAt(i)) >>> 0
@@ -46,10 +47,6 @@ QtObject {
         if (state === "working" || state === "starting" || state === "stopping")
             return working
         return state === "idle" ? idle : stopped
-    }
-
-    function displayName(name) {
-        return name === "user" ? "You" : name
     }
 
     function formatTokens(tokens) {

@@ -33,8 +33,10 @@ Column {
         input.forceActiveFocus()
     }
 
-    leftPadding: 20
-    rightPadding: 20
+    readonly property real columnWidth: Math.min(width - 40, Theme.columnWidth)
+
+    leftPadding: (width - columnWidth) / 2
+    rightPadding: leftPadding
     spacing: 6
 
     Timer {
@@ -47,7 +49,7 @@ Column {
 
     Rectangle {
         visible: root.agent ? root.agent.error.length > 0 : false
-        width: root.width - 40
+        width: root.columnWidth
         height: errorRow.implicitHeight + 16
         radius: 8
         color: Theme.dangerSurface
@@ -78,7 +80,7 @@ Column {
     }
 
     Rectangle {
-        width: root.width - 40
+        width: root.columnWidth
         height: box.implicitHeight + 16
         radius: 10
         color: Theme.surface
@@ -131,7 +133,7 @@ Column {
 
     Text {
         objectName: "activityText"
-        width: root.width - 40
+        width: root.columnWidth
         height: 22
         text: root.working ? root.agent.name + " is working · " + root.elapsed() + (root.agent.lastStep.length > 0 ? " · " + root.agent.lastStep : "") : ""
         textFormat: Text.PlainText

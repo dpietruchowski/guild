@@ -8,6 +8,8 @@ Item {
     property QtObject agent
     property bool followsEnd: true
 
+    signal agentRequested(string name)
+
     function jumpToEnd() {
         followsEnd = true
         list.positionViewAtEnd()
@@ -40,7 +42,9 @@ Item {
         }
 
         delegate: MessageRow {
-            width: ListView.view.width
+            x: (ListView.view.width - width) / 2
+            width: Math.min(ListView.view.width - 40, Theme.columnWidth)
+            onAgentRequested: name => root.agentRequested(name)
             agentStopped: root.agent ? root.agent.state === "stopped" : false
         }
     }
