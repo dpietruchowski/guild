@@ -23,6 +23,24 @@ TEST(LogEventTest, Assistant_SplitsIntoTextAndTools)
     EXPECT_TRUE(events.at(1).text.contains(QStringLiteral("ls -la")));
 }
 
+TEST(LogEventTest, Tool_KnowsWhoGetsTheMail)
+{
+    const auto receivers = [](const QByteArray& command)
+    {
+        return eventsOf(R"({"type":"assistant","message":{"content":[{"type":"tool_use",)"
+                        R"("name":"Bash","input":{"command":")"
+                        + command + R"("}}]}})")
+            .value(0)
+            .receivers;
+    };
+
+    EXPECT_EQ(receivers(R"(guild send kate \"hi\")"), QStringList({ "kate" }));
+    EXPECT_EQ(receivers(R"(cd x && guild send kate hi\nguild send adam hi; guild send kate yo)"),
+              QStringList({ "kate", "adam" }));
+    EXPECT_TRUE(receivers(R"(grep -rn \"guild send\" docker)").isEmpty());
+    EXPECT_TRUE(receivers("guild list").isEmpty());
+}
+
 TEST(LogEventTest, Assistant_MeasuresTheContextOfItsOwnCall)
 {
     const QList<LogEvent> events

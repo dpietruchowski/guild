@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 struct TurnUsage
 {
@@ -33,6 +34,7 @@ struct LogEvent
     QString text;
     QString message;
     QString sender;
+    QStringList receivers;
     QDateTime time;
     qint64 contextTokens = 0;
     TurnUsage usage;

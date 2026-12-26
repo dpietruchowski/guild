@@ -1,6 +1,7 @@
 #include "logevent.h"
 
 #include <QJsonArray>
+#include <QRegularExpression>
 
 #include "claudecpp/process/toolsummary.h"
 #include "signature.h"
@@ -22,6 +23,24 @@ static qint64 promptTokens(const QJsonObject& usage)
     return usage.value(QStringLiteral("input_tokens")).toInteger()
         + usage.value(QStringLiteral("cache_creation_input_tokens")).toInteger()
         + usage.value(QStringLiteral("cache_read_input_tokens")).toInteger();
+}
+
+static QStringList receiversOf(const QJsonObject& tool)
+{
+    static const QRegularExpression send(
+        QStringLiteral("(?:^|[;&|(\\n])\\s*guild\\s+send\\s+[\"']?([\\w-]+)"));
+
+    const QString command = tool.value(QStringLiteral("input"))
+                                .toObject()
+                                .value(QStringLiteral("command"))
+                                .toString();
+    QStringList receivers;
+    for (const QRegularExpressionMatch& match : send.globalMatch(command))
+    {
+        receivers.append(match.captured(1));
+    }
+    receivers.removeDuplicates();
+    return receivers;
 }
 
 static QList<LogEvent> assistantEvents(const QJsonObject& message)
@@ -59,6 +78,7 @@ static QList<LogEvent> assistantEvents(const QJsonObject& message)
         {
             event.type = LogEvent::Type::Tool;
             event.text = toolSummary(block, TOOL_SUMMARY_LIMIT);
+            event.receivers = receiversOf(block);
             events.append(event);
         }
     }
