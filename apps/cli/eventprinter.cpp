@@ -5,6 +5,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <claudecpp/process/toolsummary.h>
+
+static constexpr int TOOL_LINE_LIMIT = 100;
+
 EventPrinter::EventPrinter(bool raw, QObject* parent)
     : QObject(parent)
     , m_out(stdout)
@@ -116,7 +120,7 @@ void EventPrinter::printAssistant(const QJsonObject& message)
         }
         else if (type == QStringLiteral("tool_use"))
         {
-            m_error << "→ " << block.value(QStringLiteral("name")).toString() << '\n' << Qt::flush;
+            m_error << "→ " << toolSummary(block, TOOL_LINE_LIMIT) << '\n' << Qt::flush;
         }
     }
 }
