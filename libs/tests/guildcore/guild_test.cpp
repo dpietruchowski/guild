@@ -162,7 +162,7 @@ TEST_F(GuildTest, Up_AllowsEverythingTheDenyListDoesNotForbid)
     const QStringList arguments = recordedArguments();
     const int mode = arguments.indexOf(QStringLiteral("--permission-mode"));
     ASSERT_NE(mode, -1);
-    EXPECT_EQ(arguments.at(mode + 1), QStringLiteral("dontAsk"));
+    EXPECT_EQ(arguments.at(mode + 1), QStringLiteral("bypassPermissions"));
     EXPECT_FALSE(arguments.contains(QStringLiteral("--dangerously-skip-permissions")));
 
     const int directory = arguments.indexOf(QStringLiteral("--add-dir"));

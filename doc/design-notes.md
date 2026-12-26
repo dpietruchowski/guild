@@ -151,8 +151,10 @@ what the CLI adds, arrange for there to be nothing to add:
 - nothing above `/work`, so the upward walk finds nothing
 - default `--setting-sources`, letting the CLI assemble `/work/CLAUDE.md` and
   `/work/.claude/skills/` on its own
-- `--dangerously-skip-permissions` stops being a risk once the container is the
-  sandbox
+- `--permission-mode bypassPermissions`, because the container is the sandbox and
+  nobody is there to approve anything; the agent's own `deny` rules still apply.
+  What stays exposed is what is mounted writable, and the token, which the agent
+  can read and the open network could carry away
 - mount only the agent's directory and whatever project it works on
 
 The whole flag matrix then becomes unnecessary; `--output-format stream-json` is

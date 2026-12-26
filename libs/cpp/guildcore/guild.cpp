@@ -241,7 +241,7 @@ Claude Guild::claudeCommand(const AgentContainer& container) const
         .verbose()
         .outputFormat(OutputFormat::StreamJson)
         .inputFormat(InputFormat::StreamJson)
-        .permissionMode(PermissionMode::DontAsk)
+        .permissionMode(PermissionMode::BypassPermissions)
         .addDir(container.rootDirectory());
 
     if (container.hasSharedPool())
