@@ -20,7 +20,7 @@ bool Mailbox::prepare() const { return QDir().mkpath(inboxPath()) && QDir().mkpa
 
 QString Mailbox::enqueue(const QString& text) const
 {
-    if (!prepare())
+    if (!QDir().mkpath(inboxPath()))
     {
         return QString();
     }

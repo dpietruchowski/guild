@@ -65,6 +65,10 @@ TEST_F(AgentContainerTest, Create_MountsTheAgentDirectoryAndRunsTheWorker)
                             "--env",
                             "HOME=/home/agent",
                             "--env",
+                            "GUILD_HOME=/guild",
+                            "--env",
+                            "GUILD_AGENT=john",
+                            "--env",
                             "CLAUDE_CODE_OAUTH_TOKEN",
                             "--volume",
                             root + "/agents/john:/work",
@@ -114,6 +118,17 @@ TEST_F(AgentContainerTest, Create_SkipsTheSharedPoolWhenThereIsNone)
     const QStringList arguments = createArguments();
 
     EXPECT_EQ(arguments.count(QStringLiteral("--volume")), 2);
+}
+
+TEST_F(AgentContainerTest, Create_MountsOnlyTheInboxesOfTheTeammates)
+{
+    QDir().mkpath(root + QStringLiteral("/agents/kate"));
+
+    const QStringList arguments = createArguments();
+
+    EXPECT_TRUE(
+        arguments.contains(root + "/agents/kate/mailbox/inbox:/guild/agents/kate/mailbox/inbox"));
+    EXPECT_EQ(arguments.count(QStringLiteral("--volume")), 3);
 }
 
 TEST_F(AgentContainerTest, Create_NeverPutsTheTokenValueInArgv)

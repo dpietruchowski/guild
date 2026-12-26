@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QUuid>
 
+#include "signature.h"
+
 static constexpr int POLL_INTERVAL_MS = 300;
 static constexpr int KILL_DELAY_MS = 5000;
 static constexpr int ERROR_LIMIT = 4000;
@@ -248,6 +250,7 @@ void Worker::completeTurn(int exitCode, const QString& error)
 void Worker::logStarted(const QString& id, const QString& text) const
 {
     QJsonObject event = guildEvent(QStringLiteral("started"), id);
+    event.insert(QStringLiteral("from"), messageSender(text));
     event.insert(QStringLiteral("text"), text);
     appendLog(toLine(event));
 }

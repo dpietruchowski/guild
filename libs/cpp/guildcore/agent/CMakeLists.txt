@@ -5,6 +5,8 @@ set(AGENT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/logfollower.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/mailbox.h
     ${CMAKE_CURRENT_SOURCE_DIR}/mailbox.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/signature.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/signature.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/worker.h
     ${CMAKE_CURRENT_SOURCE_DIR}/worker.cpp
     PARENT_SCOPE

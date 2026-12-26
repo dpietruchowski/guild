@@ -22,11 +22,12 @@ COPY CMakeLists.txt /src/
 COPY libs /src/libs
 COPY apps /src/apps
 RUN cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUILD_BUILD_TESTS=OFF \
-    && cmake --build /build --target guild-worker
+    && cmake --build /build --target guild guild-worker
 
 FROM toolchain
 
-COPY --from=build /build/apps/worker/guild-worker /usr/local/bin/guild-worker
+COPY --from=build /build/apps/cli/guild /build/apps/worker/guild-worker /usr/local/bin/
+COPY docker/team.md /etc/claude-code/CLAUDE.md
 
 USER node
 ENV HOME=/home/agent

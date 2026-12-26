@@ -1,103 +1,77 @@
-# Mail between agents and the user
+# Messages between agents
 
-A proposal, nothing here is built yet. Today a message goes one way, from the
-user to an agent, and is bare text. The answer ends up in the agent's log. This
-note makes mail two-way, so that agents can write to the user and to each other,
-and so that a chat window has something to show.
+The user and the agents write to an agent the same way, with `guild send`. The
+message lands in the recipient's inbox, and the worker feeds it to `claude` as
+the next turn. The agent never reads the inbox itself.
 
 ## The message
 
-A file with frontmatter, the same shape as `TASK.md`:
+What the user writes arrives unchanged. What an agent writes gets a header:
 
 ```
----
-from: john
-to: user
-thread: 20261226T190312481-3fa91c02
----
-The build is fixed. Two tests are still red, details in the task.
+[from: kate]
+
+The review is done. Two remarks, both in worker.cpp.
 ```
 
-- The file name is the message id, as it is now.
-- `thread` is the id of the first message in the conversation. A message without
-  it starts a new thread.
-- `user` is a reserved name for the human. No agent can be called that.
-- `automatic: true` marks a reply the worker sent, see below.
+- `guild send` adds the header, taking the name from `GUILD_AGENT`, which is set
+  in every container. The agent does not type it.
+- A message without a header is from the user. That keeps `/compact`, `/clear` and
+  skills working, since they must start the text. It also means a command sent by
+  an agent is plain text, so no agent can clear another's context with it.
+- Further fields can go on the same line later: `[from: kate, task: fix-login]`.
+- The `started` event in `log.jsonl` repeats the sender in `from`, `user` included.
 
-In code this is `Envelope`, the name [idea.md](idea.md) already uses.
+The header is a convention, not a proof. An agent can write a file into an inbox
+by hand and sign it as anyone. Agents of one guild trust each other.
 
-## Where it lives
+## What an agent is told
 
-```
-guild/mail/
-  user/  inbox/  done/
-  john/  inbox/  working/  done/
-  kate/  inbox/  working/  done/
-```
+[docker/team.md](../docker/team.md) explains the header, `guild list` and
+`guild send`. The image holds it as `/etc/claude-code/CLAUDE.md`, which Claude
+Code loads for every session, so no agent's `CLAUDE.md` has to import it.
 
-`guild/mail` is mounted writable into every container at `/guild/mail`. Sending
-is a rename into the recipient's `inbox`. No daemon routes anything, and a new
-agent is reachable without restarting the others.
+It is not passed with `--append-system-prompt`, because a resumed session keeps
+the system prompt it started with until `/compact`. An agent with a history never
+saw the text, looked for its teammates with the built-in `ListAgents`, which sees
+nobody in a container, and reported that they were not running. Memory files are
+read again on every start.
 
-- A handled message moves to `done` instead of being deleted. That is the
-  conversation history.
-- `log.jsonl` and `session` stay in `agents/<name>/mailbox`. The log shows what an
-  agent is doing. The mail shows what it wanted to say.
+## How it reaches the others
 
-The cost: any agent can read another's mail or forge a sender. Tasks are already
-shared on the same terms.
-
-## How an agent sends
-
-A small command in the image, `guild-mail`, described to agents by a shared skill:
+The image contains `guild`. In the container `GUILD_HOME` is `/guild`, and the
+inbox of every other agent is mounted there:
 
 ```
-guild-mail send kate "Please review the change in ..."
-guild-mail send user --thread 20261226T190312481-3fa91c02 "Which branch?"
+agents/kate/mailbox/inbox  ->  /guild/agents/kate/mailbox/inbox
 ```
 
-It fills in `from`, the id and the thread, and does the rename. An MCP server
-would do the same but would add its tool description to every request.
+Only the inbox is mounted, so an agent cannot reach a teammate's memory, home or
+log. It can read messages that are still waiting there.
 
-There is no `--wait`. An agent waiting inside a turn blocks its own queue, and two
-agents waiting for each other would never finish. The answer arrives as a new
-message and starts a new turn.
+Mounts are fixed when the container is created. A new agent can write to
+everyone, but the others see it only after their own `down` and `up`.
 
-## Who gets the answer
+## Why there is no waiting for an answer
 
-**The final text of a turn is sent to whoever wrote the message, unless that
-message was itself automatic.** The same rule holds for the user and for agents.
+An answer is another message. An agent that asks something ends its turn and is
+woken when the answer arrives.
 
-1. The user asks john for something. John's final text comes back to the user.
-2. John asks kate during that turn. Kate's final text comes back to john, marked
-   `automatic`.
-3. That wakes john. His final text now goes to nobody, so two agents cannot thank
-   each other forever. To tell the user the result, john sends it.
+The alternative was `guild run`, which waits and prints the recipient's final
+text. In trials with three agents it lost answers: john asked kate, kate had to
+ask bob, and her turn ended with "I asked bob", which is what john received.
+Restarting john while he waited lost the answer too. With `send`, both cases
+worked, because the message stays in the inbox until it is handled.
 
-Step 3 is the weak spot: an agent can forget. So the worker puts a header on every
-message, which names the sender and the thread and says whether the final text
-will be delivered.
+The cost is that a teammate has to remember to send the result. The instruction
+says so, and asks for no messages that only confirm or thank, so that two agents
+do not keep waking each other.
 
-A failed or interrupted turn is answered too, with the error. The sender is never
-left waiting for a turn that is already over.
+## Limits
 
-## Slash commands
-
-`/clear` and `/compact` work only when they start the text, so the header would
-break them. They get their own command, `guild command john /compact`, which
-passes the text through unchanged. As a side effect, mail from another agent
-cannot clear someone's context.
-
-## What changes for the user
-
-- `guild send` and `guild run` work as before.
-- `guild inbox` lists what agents wrote and marks it as read.
-- `guild command` is new.
-
-## Left out for now
-
-- A limit on how long two agents may keep writing to each other on purpose.
-  `guild down` stops them.
-- Group messages and channels.
-- Attachments. Agents have no shared directory to point at until projects are
-  mounted.
+- An agent is not told that the recipient is stopped. Docker is not reachable from
+  the container, so `guild send` cannot check. The message waits.
+- For the same reason `up`, `down` and `run` do not work in a container.
+- Nothing stops two agents from writing to each other forever, except
+  `guild down`.
+- An agent cannot write to the user. Its replies are in `guild logs`.

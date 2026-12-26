@@ -44,6 +44,14 @@ TEST_F(MailboxTest, Enqueue_LeavesOneFileWithTheText)
     EXPECT_EQ(mailbox.queuedCount(), 1);
 }
 
+TEST_F(MailboxTest, Enqueue_NeedsNothingButTheInbox)
+{
+    ASSERT_FALSE(Mailbox(root).enqueue(QStringLiteral("hello")).isEmpty());
+
+    EXPECT_EQ(QDir(root).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+              QStringList({ "inbox" }));
+}
+
 TEST_F(MailboxTest, Enqueue_WithoutAccess_ReturnsNothing)
 {
     QFile blocker(root + QStringLiteral("/inbox"));

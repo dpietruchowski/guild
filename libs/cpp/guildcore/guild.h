@@ -63,6 +63,7 @@ private:
     bool canStart(const QStringList& agents);
     void trustWorkdir(const AgentContainer& container);
     Claude claudeCommand(const AgentContainer& container) const;
+    bool prepareMailboxes() const;
     ContainerState containerState(const QString& agent) const;
     void handleLogMessage(const QJsonObject& message);
     void checkAwaitedAgent();
@@ -70,6 +71,7 @@ private:
 
     Workspace m_workspace;
     QString m_image;
+    QString m_sender;
     CommandRunner m_runner;
     LogFollower m_follower;
     QTimer m_watchdog;

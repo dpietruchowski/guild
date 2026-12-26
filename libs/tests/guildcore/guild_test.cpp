@@ -30,6 +30,7 @@ protected:
         hadToken = qEnvironmentVariableIsSet("CLAUDE_CODE_OAUTH_TOKEN");
         qputenv("PATH", (root + QStringLiteral("/bin:")).toUtf8() + previousPath);
         qputenv("CLAUDE_CODE_OAUTH_TOKEN", "test-token");
+        qunsetenv("GUILD_AGENT");
     }
 
     void TearDown() override
@@ -43,6 +44,7 @@ protected:
         {
             qunsetenv("CLAUDE_CODE_OAUTH_TOKEN");
         }
+        qunsetenv("GUILD_AGENT");
         QDir(root).removeRecursively();
     }
 
@@ -201,6 +203,18 @@ TEST_F(GuildTest, Up_CreatesTheMountedDirectoriesBeforeDockerCan)
     EXPECT_TRUE(recordedArguments().contains(root + "/agents/john/home:/home/agent"));
 }
 
+TEST_F(GuildTest, Up_CreatesTheInboxesOfTheTeammatesBeforeDockerCan)
+{
+    QDir().mkpath(root + QStringLiteral("/agents/kate"));
+    Guild guild((Workspace(root)));
+    QSignalSpy finished(&guild, &Guild::finished);
+
+    guild.up(QStringLiteral("john"));
+
+    ASSERT_TRUE(finished.wait());
+    EXPECT_TRUE(QFileInfo(root + QStringLiteral("/agents/kate/mailbox/inbox")).isDir());
+}
+
 TEST_F(GuildTest, Up_TrustsTheWorkdirSoTheAgentsSettingsApply)
 {
     Guild guild((Workspace(root)));
@@ -315,6 +329,18 @@ TEST_F(GuildTest, Send_QueuesWithoutTouchingDocker)
     EXPECT_FALSE(QFile::exists(root + QStringLiteral("/calls.txt")));
 }
 
+TEST_F(GuildTest, Send_FromAnAgent_IsSigned)
+{
+    qputenv("GUILD_AGENT", "kate");
+    const Guild guild((Workspace(root)));
+
+    ASSERT_TRUE(guild.send(QStringLiteral("john"), QStringLiteral("/clear")));
+
+    ASSERT_EQ(queue().size(), 1);
+    EXPECT_EQ(readFile(QStringLiteral("agents/john/mailbox/inbox/") + queue().first()),
+              QStringLiteral("[from: kate]\n\n/clear"));
+}
+
 TEST_F(GuildTest, Status_TellsWorkingFromIdleFromStopped)
 {
     const Guild guild((Workspace(root)));
@@ -326,6 +352,7 @@ TEST_F(GuildTest, Status_TellsWorkingFromIdleFromStopped)
     setContainerState("running");
     EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Idle);
 
+    ASSERT_TRUE(Mailbox(root + QStringLiteral("/agents/john/mailbox")).prepare());
     write(QStringLiteral("agents/john/mailbox/working/1"), "hello");
     EXPECT_EQ(guild.status(QStringLiteral("john")).state, AgentState::Working);
 

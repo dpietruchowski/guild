@@ -9,6 +9,7 @@
 
 #include "claudecpp/command/dockerstop.h"
 #include "guildcore/agent/mailbox.h"
+#include "guildcore/agent/signature.h"
 
 static constexpr int WATCHDOG_INTERVAL_MS = 2000;
 static constexpr int DOCKER_TIMEOUT_MS = 10000;
@@ -35,6 +36,7 @@ Guild::Guild(const Workspace& workspace, QObject* parent)
     : QObject(parent)
     , m_workspace(workspace)
     , m_image(AgentContainer::imageFromEnvironment())
+    , m_sender(AgentContainer::agentFromEnvironment())
 {
     m_watchdog.setInterval(WATCHDOG_INTERVAL_MS);
 
@@ -115,9 +117,9 @@ void Guild::up(const QString& agent)
         return;
     }
 
-    if (!QDir().mkpath(directory.homePath()) || !Mailbox(directory.mailboxPath()).prepare())
+    if (!QDir().mkpath(directory.homePath()) || !prepareMailboxes())
     {
-        emit failed(QStringLiteral("cannot write to ") + directory.path());
+        emit failed(QStringLiteral("cannot write to ") + m_workspace.agentsPath());
         return;
     }
     trustWorkdir(container);
@@ -162,7 +164,8 @@ void Guild::down(const QStringList& agents)
 bool Guild::send(const QString& agent, const QString& text) const
 {
     const AgentDirectory directory = m_workspace.agent(agent);
-    return directory.isValid() && !Mailbox(directory.mailboxPath()).enqueue(text).isEmpty();
+    return directory.isValid()
+        && !Mailbox(directory.mailboxPath()).enqueue(signMessage(m_sender, text)).isEmpty();
 }
 
 void Guild::run(const QString& agent, const QString& prompt)
@@ -182,7 +185,7 @@ void Guild::run(const QString& agent, const QString& prompt)
 
     const Mailbox mailbox(m_workspace.agent(agent).mailboxPath());
     const qint64 offset = QFileInfo(mailbox.logFile()).size();
-    const QString message = mailbox.enqueue(prompt);
+    const QString message = mailbox.enqueue(signMessage(m_sender, prompt));
     if (message.isEmpty())
     {
         emit failed(QStringLiteral("cannot write to the mailbox of ") + agent);
@@ -230,6 +233,18 @@ bool Guild::canStart(const QStringList& agents)
     {
         emit failed(QStringLiteral("already running"));
         return false;
+    }
+    return true;
+}
+
+bool Guild::prepareMailboxes() const
+{
+    for (const QString& agent : m_workspace.agentNames())
+    {
+        if (!Mailbox(m_workspace.agent(agent).mailboxPath()).prepare())
+        {
+            return false;
+        }
     }
     return true;
 }

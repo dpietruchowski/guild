@@ -190,6 +190,22 @@ TEST_F(WorkerTest, Claude_IsNotStartedBeforeTheFirstMessage)
     EXPECT_TRUE(logLines().isEmpty());
 }
 
+TEST_F(WorkerTest, StartedEvent_NamesTheSender)
+{
+    queue(QStringLiteral("1"), "[from: kate]\n\nhello");
+    queue(QStringLiteral("2"), "hello");
+    const auto worker = makeWorker();
+
+    ASSERT_TRUE(worker->start());
+    ASSERT_TRUE(waitForFinishedTurns(2));
+
+    const QList<QJsonObject> started = logged(
+        [](const QJsonObject& object)
+        { return object.value(QStringLiteral("event")).toString() == QStringLiteral("started"); });
+    EXPECT_EQ(started.at(0).value("from").toString(), QStringLiteral("kate"));
+    EXPECT_EQ(started.at(1).value("from").toString(), QStringLiteral("user"));
+}
+
 TEST_F(WorkerTest, FailedTurn_IsReportedAndTheProcessStays)
 {
     queue(QStringLiteral("1"), "bad");

@@ -22,12 +22,12 @@ public:
     QString session() const;
     bool saveSession(const QString& id) const;
 
+    QString inboxPath() const;
     QString logFile() const;
     bool appendLog(const QByteArray& line) const;
     bool closeLastLogLine() const;
 
 private:
-    QString inboxPath() const;
     QString workingPath() const;
     QString sessionFile() const;
 

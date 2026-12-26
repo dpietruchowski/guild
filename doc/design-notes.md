@@ -201,6 +201,8 @@ the watching.
 - **The log is the only channel back.** `log.jsonl` holds the lines `claude`
   prints, between `started` and `finished` events of type `guild`. `run` and
   `logs` read that file and nothing else.
+- **Agents write to each other through the same inboxes**, see
+  [mailbox.md](mailbox.md).
 - **An interrupted turn is reported, not repeated.** It may already have changed
   files or sent something. The messages queued behind it stay queued.
 - **`down` stops, `up` recreates.** Everything worth keeping is mounted from the
@@ -235,14 +237,16 @@ Once the formats are borrowed and the paths come from `Workspace` and
 | container name | derived, `guild-<agent>` |
 | mount at `/work` | `AgentDirectory::path()` |
 | shared skills, read-only | `Workspace::sharedSkillsPath()` |
+| inboxes of the other agents | `Workspace::agentNames()` |
 | `--add-dir` | that same path inside the container |
 | working directory | fixed, `/work` |
 | `HOME` | fixed, an empty directory |
+| `GUILD_HOME`, `GUILD_AGENT` | fixed `/guild`, and the agent's name |
 | token | `CLAUDE_CODE_OAUTH_TOKEN`, passed through |
 | detach, removal, limits | policy in code |
 | model, permissions, skills, subagents | the agent's own `.claude/`, which Guild never reads |
 
-Two environment variables and two classes. A `guild.json` was drafted for the
+Two environment variables on the host and two classes. A `guild.json` was drafted for the
 image and the mounts and then turned out to carry nothing that is not either
 derivable or global.
 

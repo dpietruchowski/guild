@@ -14,6 +14,7 @@ public:
     static QString imageFromEnvironment();
     static bool hasTokenInEnvironment();
     static QString tokenVariable();
+    static QString agentFromEnvironment();
 
     QString name() const;
     QString workdir() const;
