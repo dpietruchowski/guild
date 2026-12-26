@@ -32,6 +32,9 @@ signals:
     void statusOutdated();
 
 private:
+    void add(int row, const QString& name);
+    void deliver(const AgentViewModel* receiver, const QueuedMessage& message);
+
     const Guild& m_guild;
     QList<AgentViewModel*> m_agents;
 };

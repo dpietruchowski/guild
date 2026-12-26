@@ -1,5 +1,7 @@
 #include "agentviewmodel.h"
 
+#include "guildcore/agent/signature.h"
+
 AgentViewModel::AgentViewModel(const Guild& guild, const QString& name, QObject* parent)
     : QObject(parent)
     , m_guild(guild)
@@ -19,7 +21,7 @@ AgentViewModel::AgentViewModel(const Guild& guild, const QString& name, QObject*
     connect(m_log.get(), &Operation::failed, this, &AgentViewModel::setError);
 
     m_log->start();
-    m_conversation.setQueued(m_guild.queued(name));
+    refreshQueue();
     m_replaying = false;
 }
 
@@ -52,6 +54,8 @@ double AgentViewModel::contextPercent() const { return m_usage.contextPercent(m_
 
 ConversationModel* AgentViewModel::conversation() { return &m_conversation; }
 
+QList<QueuedMessage> AgentViewModel::receivedMail() const { return m_receivedMail.values(); }
+
 void AgentViewModel::setDraft(const QString& draft)
 {
     if (m_draft != draft)
@@ -73,7 +77,7 @@ void AgentViewModel::setViewed(bool viewed)
 
 void AgentViewModel::applyStatus(const AgentStatus& status)
 {
-    m_conversation.setQueued(m_guild.queued(name()));
+    refreshQueue();
 
     const bool settled = !m_operating && !m_transition.isEmpty();
     if (settled || m_status.state != status.state || m_status.queued != status.queued)
@@ -101,7 +105,7 @@ bool AgentViewModel::send(const QString& text)
     }
 
     setError(QString());
-    m_conversation.setQueued(m_guild.queued(name()));
+    refreshQueue();
     emit statusOutdated();
     return true;
 }
@@ -119,6 +123,12 @@ void AgentViewModel::receive(const LogEvent& event)
     switch (event.type)
     {
         case LogEvent::Type::TurnStarted:
+            if (!isUser(event.sender))
+            {
+                const QDateTime sent = messageTime(event.message);
+                collectMail({ event.message, signMessage(event.sender, messageBody(event.text)),
+                              sent.isValid() ? sent : event.time });
+            }
             m_turnContext = 0;
             m_turnStarted = event.time;
             m_lastStep.clear();
@@ -154,6 +164,28 @@ void AgentViewModel::receive(const LogEvent& event)
     if (turnChanged && !m_replaying)
     {
         emit statusOutdated();
+    }
+}
+
+void AgentViewModel::refreshQueue()
+{
+    const QList<QueuedMessage> messages = m_guild.queued(name());
+    m_conversation.setQueued(messages);
+    for (const QueuedMessage& message : messages)
+    {
+        if (!isUser(messageSender(message.text)))
+        {
+            collectMail(message);
+        }
+    }
+}
+
+void AgentViewModel::collectMail(const QueuedMessage& message)
+{
+    if (!m_receivedMail.contains(message.id))
+    {
+        m_receivedMail.insert(message.id, message);
+        emit mailReceived(message);
     }
 }
 

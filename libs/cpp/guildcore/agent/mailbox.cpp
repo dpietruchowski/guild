@@ -12,6 +12,13 @@ static QStringList messagesIn(const QString& directory)
     return QDir(directory).entryList(QDir::Files, QDir::Name);
 }
 
+QDateTime messageTime(const QString& id)
+{
+    QDateTime time = QDateTime::fromString(id.section(QLatin1Char('-'), 0, 0), TIME_FORMAT);
+    time.setTimeSpec(Qt::UTC);
+    return time;
+}
+
 Mailbox::Mailbox(const QString& path)
     : m_path(path)
 {
@@ -89,10 +96,7 @@ QList<QueuedMessage> Mailbox::queued() const
         {
             continue;
         }
-
-        QDateTime time = QDateTime::fromString(id.section(QLatin1Char('-'), 0, 0), TIME_FORMAT);
-        time.setTimeSpec(Qt::UTC);
-        messages.append({ id, QString::fromUtf8(file.readAll()), time });
+        messages.append({ id, QString::fromUtf8(file.readAll()), messageTime(id) });
     }
     return messages;
 }

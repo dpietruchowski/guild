@@ -12,6 +12,8 @@ struct QueuedMessage
     QDateTime time;
 };
 
+QDateTime messageTime(const QString& id);
+
 class Mailbox
 {
 public:

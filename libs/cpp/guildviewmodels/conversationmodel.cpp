@@ -30,11 +30,13 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const
             return kindName(entry.kind);
         case AuthorRole:
             return entry.author;
+        case PeerRole:
+            return entry.peer;
         case BodyRole:
             return entry.text;
         case RichTextRole:
-            return entry.author == messageSender(QString()) ? plainToRichText(entry.text)
-                                                            : markdownToRichText(entry.text);
+            return isUser(entry.author) ? plainToRichText(entry.text)
+                                        : markdownToRichText(entry.text);
         case TimeRole:
             return entry.time.toLocalTime();
         case StepsRole:
@@ -53,10 +55,15 @@ QVariant ConversationModel::data(const QModelIndex& index, int role) const
 QHash<int, QByteArray> ConversationModel::roleNames() const
 {
     return {
-        { KindRole, "kind" },           { AuthorRole, "author" },
-        { BodyRole, "body" },           { RichTextRole, "richText" },
-        { TimeRole, "time" },           { StepsRole, "steps" },
-        { WaitingRole, "waiting" },     { StartsGroupRole, "startsGroup" },
+        { KindRole, "kind" },
+        { AuthorRole, "author" },
+        { PeerRole, "peer" },
+        { BodyRole, "body" },
+        { RichTextRole, "richText" },
+        { TimeRole, "time" },
+        { StepsRole, "steps" },
+        { WaitingRole, "waiting" },
+        { StartsGroupRole, "startsGroup" },
         { StartsDayRole, "startsDay" },
     };
 }
@@ -74,11 +81,10 @@ void ConversationModel::append(const LogEvent& event)
                     break;
                 }
             }
-            appendEntry(
-                { Kind::Message, event.sender, messageBody(event.text), event.time, {}, {} });
+            appendEntry(receivedEntry(event.sender, { event.message, event.text, event.time }));
             break;
         case LogEvent::Type::Text:
-            appendEntry({ Kind::Message, m_agent, event.text, event.time, {}, {} });
+            appendEntry({ Kind::Message, m_agent, event.text, event.time, {}, {}, {} });
             break;
         case LogEvent::Type::Tool:
             appendStep(event);
@@ -86,7 +92,7 @@ void ConversationModel::append(const LogEvent& event)
         case LogEvent::Type::TurnFinished:
             if (event.failed)
             {
-                appendEntry({ Kind::Failure, m_agent, event.text, event.time, {}, {} });
+                appendEntry({ Kind::Failure, m_agent, event.text, event.time, {}, {}, {} });
             }
             break;
         case LogEvent::Type::Context:
@@ -117,9 +123,35 @@ void ConversationModel::setQueued(const QList<QueuedMessage>& messages)
         }
         const int row = int(m_entries.size()) + i;
         beginInsertRows(QModelIndex(), row, row);
-        m_waiting.insert(i, waitingEntry(messages.at(i)));
+        m_waiting.insert(i, receivedEntry(messageSender(messages.at(i).text), messages.at(i)));
         endInsertRows();
     }
+}
+
+void ConversationModel::addSentMail(const QString& receiver, const QueuedMessage& message)
+{
+    if (m_sentMail.contains(message.id))
+    {
+        return;
+    }
+    m_sentMail.insert(message.id);
+
+    int row = int(m_entries.size());
+    for (int i = row - 1; i >= 0; --i)
+    {
+        const QDateTime time = m_entries.at(i).time;
+        if (time.isValid() && time <= message.time)
+        {
+            break;
+        }
+        if (time.isValid())
+        {
+            row = i;
+        }
+    }
+    insertEntry(
+        row,
+        { Kind::Mail, m_agent, messageBody(message.text), message.time, {}, message.id, receiver });
 }
 
 QString ConversationModel::kindName(Kind kind)
@@ -128,6 +160,8 @@ QString ConversationModel::kindName(Kind kind)
     {
         case Kind::Message:
             return QStringLiteral("message");
+        case Kind::Mail:
+            return QStringLiteral("mail");
         case Kind::Steps:
             return QStringLiteral("steps");
         case Kind::Failure:
@@ -136,12 +170,17 @@ QString ConversationModel::kindName(Kind kind)
     return QString();
 }
 
-ConversationModel::Entry ConversationModel::waitingEntry(const QueuedMessage& message)
+ConversationModel::Entry ConversationModel::receivedEntry(const QString& sender,
+                                                          const QueuedMessage& message)
 {
-    return {
-        Kind::Message, messageSender(message.text), messageBody(message.text), message.time, {},
-        message.id
-    };
+    const bool written = isUser(sender);
+    return { written ? Kind::Message : Kind::Mail,
+             sender,
+             messageBody(message.text),
+             message.time,
+             {},
+             message.id,
+             written ? QString() : sender };
 }
 
 const ConversationModel::Entry& ConversationModel::entryAt(int row) const
@@ -168,12 +207,16 @@ bool ConversationModel::startsGroup(int row) const
 
 void ConversationModel::appendEntry(const Entry& entry)
 {
-    const int row = int(m_entries.size());
+    insertEntry(int(m_entries.size()), entry);
+}
+
+void ConversationModel::insertEntry(int row, const Entry& entry)
+{
     beginInsertRows(QModelIndex(), row, row);
-    m_entries.append(entry);
+    m_entries.insert(row, entry);
     endInsertRows();
 
-    if (!m_waiting.isEmpty())
+    if (row + 1 < rowCount())
     {
         emit dataChanged(index(row + 1), index(row + 1), { StartsGroupRole, StartsDayRole });
     }
@@ -183,7 +226,7 @@ void ConversationModel::appendStep(const LogEvent& event)
 {
     if (m_entries.isEmpty() || m_entries.last().kind != Kind::Steps)
     {
-        appendEntry({ Kind::Steps, m_agent, QString(), event.time, { event.text }, {} });
+        appendEntry({ Kind::Steps, m_agent, QString(), event.time, { event.text }, {}, {} });
         return;
     }
     m_entries.last().steps.append(event.text);

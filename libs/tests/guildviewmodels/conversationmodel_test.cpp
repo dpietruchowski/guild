@@ -45,8 +45,38 @@ TEST_F(ConversationModelTest, Turn_ShowsWhoSaidWhat)
     model.append(event(LogEvent::Type::Text, QStringLiteral("hello")));
 
     EXPECT_EQ(bodies(), QStringList({ "hi", "hello" }));
+    EXPECT_EQ(value(0, ConversationModel::KindRole).toString(), QStringLiteral("mail"));
+    EXPECT_EQ(value(0, ConversationModel::PeerRole).toString(), QStringLiteral("kate"));
     EXPECT_EQ(value(0, ConversationModel::AuthorRole).toString(), QStringLiteral("kate"));
+    EXPECT_EQ(value(1, ConversationModel::KindRole).toString(), QStringLiteral("message"));
     EXPECT_EQ(value(1, ConversationModel::AuthorRole).toString(), QStringLiteral("john"));
+}
+
+TEST_F(ConversationModelTest, SentMail_StandsWhereItWasSentAndOnlyOnce)
+{
+    const LogEvent asked = event(LogEvent::Type::TurnStarted, QStringLiteral("ask kate"));
+    model.append(asked);
+    model.append(event(LogEvent::Type::Text, QStringLiteral("asked"), 20));
+
+    const QueuedMessage mail { "1", "[from: john]\n\nhow is it?", asked.time.addSecs(10) };
+    model.addSentMail(QStringLiteral("kate"), mail);
+    model.addSentMail(QStringLiteral("kate"), mail);
+
+    EXPECT_EQ(bodies(), QStringList({ "ask kate", "how is it?", "asked" }));
+    EXPECT_EQ(value(1, ConversationModel::KindRole).toString(), QStringLiteral("mail"));
+    EXPECT_EQ(value(1, ConversationModel::AuthorRole).toString(), QStringLiteral("john"));
+    EXPECT_EQ(value(1, ConversationModel::PeerRole).toString(), QStringLiteral("kate"));
+}
+
+TEST_F(ConversationModelTest, SentMail_StandsBeforeWaitingMessages)
+{
+    const QDateTime time = QDateTime::currentDateTime();
+    model.setQueued({ { "2", "later", time } });
+    model.addSentMail(QStringLiteral("kate"), { "1", "now", time.addSecs(10) });
+
+    EXPECT_EQ(bodies(), QStringList({ "now", "later" }));
+    EXPECT_FALSE(value(0, ConversationModel::WaitingRole).toBool());
+    EXPECT_TRUE(value(1, ConversationModel::WaitingRole).toBool());
 }
 
 TEST_F(ConversationModelTest, NeighbouringSteps_ShareOneRow)

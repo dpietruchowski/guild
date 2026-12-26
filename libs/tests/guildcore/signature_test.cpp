@@ -40,3 +40,9 @@ TEST(SignatureTest, Body_IsTheTextWithoutItsHeader)
     EXPECT_EQ(messageBody(signMessage(QStringLiteral("kate"), forged)), forged);
     EXPECT_EQ(messageBody(QStringLiteral("plain")), QStringLiteral("plain"));
 }
+
+TEST(SignatureTest, User_IsWhoeverDidNotSign)
+{
+    EXPECT_TRUE(isUser(messageSender(QStringLiteral("hi"))));
+    EXPECT_FALSE(isUser(messageSender(signMessage(QStringLiteral("kate"), QStringLiteral("hi")))));
+}

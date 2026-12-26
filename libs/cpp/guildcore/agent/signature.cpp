@@ -27,3 +27,5 @@ QString messageSender(const QString& text)
 }
 
 QString messageBody(const QString& text) { return text.mid(matchHeader(text).capturedLength()); }
+
+bool isUser(const QString& sender) { return sender == USER; }
