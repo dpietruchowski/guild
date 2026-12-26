@@ -9,6 +9,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(GUILD_BUILD_TESTS "Build unit tests" ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Test)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS Gui Qml Quick QuickControls2)
+
+if(TARGET Qt6::Gui AND TARGET Qt6::Qml AND TARGET Qt6::Quick AND TARGET Qt6::QuickControls2)
+    set(GUILD_BUILD_GUI ON)
+else()
+    set(GUILD_BUILD_GUI OFF)
+    message(STATUS "Qt Quick was not found, guild-gui will not be built")
+endif()
 
 set(CMAKE_AUTOMOC ON)
 

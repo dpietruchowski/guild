@@ -1,0 +1,24 @@
+add_library(guildviewmodels STATIC
+    agentlistmodel.h
+    agentlistmodel.cpp
+    agentviewmodel.h
+    agentviewmodel.cpp
+    conversationmodel.h
+    conversationmodel.cpp
+    guildviewmodel.h
+    guildviewmodel.cpp
+    richtext.h
+    richtext.cpp
+)
+
+target_link_libraries(guildviewmodels
+    PUBLIC
+        Qt6::Core
+        Qt6::Gui
+        guildcore
+)
+
+target_include_directories(guildviewmodels
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/..
+)
