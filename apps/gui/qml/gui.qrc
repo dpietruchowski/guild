@@ -1,0 +1,16 @@
+<RCC>
+    <qresource prefix="/gui">
+        <file>qmldir</file>
+        <file>Theme.qml</file>
+        <file>Avatar.qml</file>
+        <file>AgentRow.qml</file>
+        <file>Composer.qml</file>
+        <file>ContextGauge.qml</file>
+        <file>ConversationHeader.qml</file>
+        <file>ConversationView.qml</file>
+        <file>FlatButton.qml</file>
+        <file>Main.qml</file>
+        <file>MessageRow.qml</file>
+        <file>Sidebar.qml</file>
+    </qresource>
+</RCC>

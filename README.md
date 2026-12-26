@@ -29,7 +29,8 @@ Every agent is a directory on disk and an ordinary Claude Code project, with its
 
 - `claudecpp`: running commands, parsing `stream-json`, and building `claude` and `docker run` / `docker exec` commands
 - `guildcore`: finding the workspace and an agent's directory, and running one agent's turn in a Docker container while keeping its conversation across turns
-- unit tests for both (GoogleTest)
+- `guild-gui`: a Qt/QML chat window with a list of agents, their live conversations and state, starting and stopping them, and sending messages; built when Qt Quick is available
+- unit tests for all of them (GoogleTest)
 
 The idea and the design notes are in [`doc/`](doc/).
 
