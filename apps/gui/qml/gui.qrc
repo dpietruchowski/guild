@@ -3,6 +3,7 @@
         <file>qmldir</file>
         <file>Theme.qml</file>
         <file>AgentCard.qml</file>
+        <file>AsideRow.qml</file>
         <file>Composer.qml</file>
         <file>ContextGauge.qml</file>
         <file>ConversationHeader.qml</file>
@@ -10,7 +11,6 @@
         <file>Crest.qml</file>
         <file>FlatButton.qml</file>
         <file>Main.qml</file>
-        <file>MailRow.qml</file>
         <file>MessageRow.qml</file>
         <file>RichBody.qml</file>
         <file>StepsRow.qml</file>

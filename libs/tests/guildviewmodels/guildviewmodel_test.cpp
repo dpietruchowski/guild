@@ -103,30 +103,22 @@ TEST_F(GuildViewModelTest, Unread_CountsLiveRepliesOfTheOtherAgents)
     EXPECT_EQ(john->unread(), 0);
 }
 
-TEST_F(GuildViewModelTest, Mail_ShowsUpAtTheSenderToo)
+TEST_F(GuildViewModelTest, Unread_LeavesOutTurnsForOtherAgents)
 {
-    const Mailbox john(root + QStringLiteral("/agents/john/mailbox"));
-    john.enqueue(QStringLiteral("[from: kate]\n\nbefore"));
-    john.enqueue(QStringLiteral("from the user"));
-
+    const QByteArray reply
+        = R"({"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}})";
     GuildViewModel guild((Workspace(root)));
-    const ConversationModel* kate = guild.agents()->find(QStringLiteral("kate"))->conversation();
-    ASSERT_EQ(kate->rowCount(), 1);
-    EXPECT_EQ(kate->data(kate->index(0), ConversationModel::BodyRole).toString(),
-              QStringLiteral("before"));
+    AgentViewModel* john = guild.agents()->find(QStringLiteral("john"));
+    guild.select(QStringLiteral("kate"));
 
-    const QString id = john.enqueue(QStringLiteral("[from: kate]\n\nafter"));
-    ASSERT_TRUE(QTest::qWaitFor([&]() { return kate->rowCount() == 2; }));
+    appendLog(R"({"type":"guild","event":"started","message":"1","from":"kate",)"
+              R"("text":"[from: kate]\n\nhi"})");
+    appendLog(reply);
+    appendLog(R"({"type":"guild","event":"started","message":"2","from":"user","text":"hi"})");
+    appendLog(reply);
 
-    appendLog("{\"type\":\"guild\",\"event\":\"started\",\"message\":\"" + id.toUtf8()
-              + "\",\"from\":\"kate\",\"text\":\"[from: kate]\\n\\nafter\"}");
-    appendLog(R"({"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}})");
-    ASSERT_TRUE(QTest::qWaitFor(
-        [&]() {
-            return guild.current()->unread() == 0
-                && guild.current()->conversation()->rowCount() >= 4;
-        }));
-    EXPECT_EQ(kate->rowCount(), 2);
+    ASSERT_TRUE(QTest::qWaitFor([&]() { return john->conversation()->rowCount() == 3; }));
+    EXPECT_EQ(john->unread(), 1);
 }
 
 TEST_F(GuildViewModelTest, Context_IsTheLastCallAndNotTheSumOfTheTurn)

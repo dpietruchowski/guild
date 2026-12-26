@@ -6,19 +6,20 @@ Item {
 
     required property string kind
     required property string author
-    required property string peer
     required property string body
     required property string richText
     required property date time
     required property var steps
+    required property var peers
+    required property var details
+    required property bool failed
     required property bool waiting
     required property bool startsGroup
     required property bool startsDay
 
     property bool agentStopped: false
     readonly property bool written: kind === "message" && author === "user"
-    readonly property bool outgoing: author !== peer
-    readonly property bool ownWork: !written && !(kind === "mail" && !outgoing)
+    readonly property bool ownWork: !written && kind !== "aside"
     readonly property string clock: isNaN(time.getTime()) ? "" : Qt.formatTime(time, "HH:mm")
 
     signal agentRequested(string name)
@@ -140,16 +141,15 @@ Item {
         }
 
         Loader {
-            active: root.kind === "mail"
+            active: root.kind === "aside"
             visible: active
-            x: root.ownWork ? Theme.gutter : 0
+            x: Theme.gutter
             width: parent.width - x
-            sourceComponent: MailRow {
-                peer: root.peer
-                body: root.body
-                richText: root.richText
-                outgoing: root.outgoing
-                opacity: root.waiting ? 0.6 : 1.0
+            sourceComponent: AsideRow {
+                peers: root.peers
+                details: root.details
+                clock: root.clock
+                failed: root.failed
                 onAgentRequested: name => root.agentRequested(name)
             }
         }
@@ -157,7 +157,7 @@ Item {
         Loader {
             active: root.kind === "steps"
             visible: active
-            x: root.ownWork ? Theme.gutter : 0
+            x: Theme.gutter
             width: parent.width - x
             sourceComponent: StepsRow {
                 steps: root.steps

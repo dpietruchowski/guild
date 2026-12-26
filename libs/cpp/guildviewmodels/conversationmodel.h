@@ -2,7 +2,6 @@
 #include <QAbstractListModel>
 #include <QDateTime>
 #include <QList>
-#include <QSet>
 #include <QStringList>
 
 #include "guildcore/agent/logevent.h"
@@ -17,11 +16,13 @@ public:
     {
         KindRole = Qt::UserRole + 1,
         AuthorRole,
-        PeerRole,
         BodyRole,
         RichTextRole,
         TimeRole,
         StepsRole,
+        PeersRole,
+        DetailsRole,
+        FailedRole,
         WaitingRole,
         StartsGroupRole,
         StartsDayRole
@@ -35,15 +36,15 @@ public:
 
     void append(const LogEvent& event);
     void setQueued(const QList<QueuedMessage>& messages);
-    void addSentMail(const QString& receiver, const QueuedMessage& message);
+    bool isAside() const;
 
 private:
     enum class Kind
     {
         Message,
-        Mail,
         Steps,
-        Failure
+        Failure,
+        Aside
     };
 
     struct Entry
@@ -54,23 +55,26 @@ private:
         QDateTime time;
         QStringList steps;
         QString id;
-        QString peer;
+        QStringList peers;
+        ConversationModel* details = nullptr;
+        bool failed = false;
     };
 
     static QString kindName(Kind kind);
-    static Entry receivedEntry(const QString& sender, const QueuedMessage& message);
 
     const Entry& entryAt(int row) const;
     bool startsDay(int row) const;
     bool startsGroup(int row) const;
 
     void appendEntry(const Entry& entry);
-    void insertEntry(int row, const Entry& entry);
     void appendStep(const LogEvent& event);
+    void openAside(const LogEvent& event);
+    void markAsideFailed();
+    void notifyLastEntry(const QList<int>& roles);
     void removeWaiting(int index);
 
     QString m_agent;
     QList<Entry> m_entries;
     QList<Entry> m_waiting;
-    QSet<QString> m_sentMail;
+    ConversationModel* m_turn = this;
 };

@@ -1,6 +1,5 @@
 #pragma once
 #include <QDateTime>
-#include <QMap>
 #include <QObject>
 #include <QString>
 #include <memory>
@@ -42,7 +41,6 @@ public:
     double contextWindow() const;
     double contextPercent() const;
     ConversationModel* conversation();
-    QList<QueuedMessage> receivedMail() const;
 
     void setDraft(const QString& draft);
     void setViewed(bool viewed);
@@ -61,12 +59,10 @@ signals:
     void activityChanged();
     void contextChanged();
     void statusOutdated();
-    void mailReceived(const QueuedMessage& message);
 
 private:
     void receive(const LogEvent& event);
     void refreshQueue();
-    void collectMail(const QueuedMessage& message);
     void launch(std::unique_ptr<Operation> operation, const QString& transition);
     void settle(const QString& error);
     void setError(const QString& error);
@@ -74,7 +70,6 @@ private:
     const Guild& m_guild;
     ConversationModel m_conversation;
     std::unique_ptr<Operation> m_log;
-    QMap<QString, QueuedMessage> m_receivedMail;
     AgentStatus m_status;
     QString m_transition;
     bool m_operating = false;

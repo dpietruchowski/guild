@@ -1,7 +1,5 @@
 #include "agentlistmodel.h"
 
-#include "guildcore/agent/signature.h"
-
 AgentListModel::AgentListModel(const Guild& guild, QObject* parent)
     : QAbstractListModel(parent)
     , m_guild(guild)
@@ -53,28 +51,10 @@ void AgentListModel::add(int row, const QString& name)
 {
     auto* agent = new AgentViewModel(m_guild, name, this);
     connect(agent, &AgentViewModel::statusOutdated, this, &AgentListModel::statusOutdated);
-    connect(agent, &AgentViewModel::mailReceived, this,
-            [this, agent](const QueuedMessage& message) { deliver(agent, message); });
 
     beginInsertRows(QModelIndex(), row, row);
     m_agents.insert(row, agent);
     endInsertRows();
-
-    for (const AgentViewModel* receiver : m_agents)
-    {
-        for (const QueuedMessage& message : receiver->receivedMail())
-        {
-            deliver(receiver, message);
-        }
-    }
-}
-
-void AgentListModel::deliver(const AgentViewModel* receiver, const QueuedMessage& message)
-{
-    if (AgentViewModel* sender = find(messageSender(message.text)))
-    {
-        sender->conversation()->addSentMail(receiver->name(), message);
-    }
 }
 
 void AgentListModel::applyStatuses(const QList<AgentStatus>& statuses)

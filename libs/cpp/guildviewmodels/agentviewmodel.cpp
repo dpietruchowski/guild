@@ -1,7 +1,5 @@
 #include "agentviewmodel.h"
 
-#include "guildcore/agent/signature.h"
-
 AgentViewModel::AgentViewModel(const Guild& guild, const QString& name, QObject* parent)
     : QObject(parent)
     , m_guild(guild)
@@ -53,8 +51,6 @@ double AgentViewModel::contextWindow() const { return double(m_usage.contextWind
 double AgentViewModel::contextPercent() const { return m_usage.contextPercent(m_contextTokens); }
 
 ConversationModel* AgentViewModel::conversation() { return &m_conversation; }
-
-QList<QueuedMessage> AgentViewModel::receivedMail() const { return m_receivedMail.values(); }
 
 void AgentViewModel::setDraft(const QString& draft)
 {
@@ -123,12 +119,6 @@ void AgentViewModel::receive(const LogEvent& event)
     switch (event.type)
     {
         case LogEvent::Type::TurnStarted:
-            if (!isUser(event.sender))
-            {
-                const QDateTime sent = messageTime(event.message);
-                collectMail({ event.message, signMessage(event.sender, messageBody(event.text)),
-                              sent.isValid() ? sent : event.time });
-            }
             m_turnContext = 0;
             m_turnStarted = event.time;
             m_lastStep.clear();
@@ -140,7 +130,7 @@ void AgentViewModel::receive(const LogEvent& event)
             emit contextChanged();
             break;
         case LogEvent::Type::Text:
-            if (!m_replaying && !m_viewed)
+            if (!m_replaying && !m_viewed && !m_conversation.isAside())
             {
                 ++m_unread;
                 emit unreadChanged();
@@ -167,27 +157,7 @@ void AgentViewModel::receive(const LogEvent& event)
     }
 }
 
-void AgentViewModel::refreshQueue()
-{
-    const QList<QueuedMessage> messages = m_guild.queued(name());
-    m_conversation.setQueued(messages);
-    for (const QueuedMessage& message : messages)
-    {
-        if (!isUser(messageSender(message.text)))
-        {
-            collectMail(message);
-        }
-    }
-}
-
-void AgentViewModel::collectMail(const QueuedMessage& message)
-{
-    if (!m_receivedMail.contains(message.id))
-    {
-        m_receivedMail.insert(message.id, message);
-        emit mailReceived(message);
-    }
-}
+void AgentViewModel::refreshQueue() { m_conversation.setQueued(m_guild.queued(name())); }
 
 void AgentViewModel::launch(std::unique_ptr<Operation> operation, const QString& transition)
 {
